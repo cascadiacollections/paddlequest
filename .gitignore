@@ -1,5 +1,7 @@
 .godot/
 build/
+__pycache__/
+*.pyc
 
 # Root-anchored: only the Android build template the engine generates here.
 # Unanchored, this matched a directory named "android" at any depth, which
