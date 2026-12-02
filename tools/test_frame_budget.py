@@ -1,0 +1,312 @@
+"""Frame-budget parsing, without a headset and without device numbers.
+
+The fixtures below are synthetic dumps. They check the arithmetic. They are
+not a Quest or Steam Frame measurement, and nothing here writes the README.
+"""
+
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import frame_budget
+
+ROOT = Path(__file__).resolve().parent.parent
+PERIOD_90 = 11_111_111
+PLACEHOLDER_ROWS = (
+    "| Quest | — | — | — | — | — | — | — |",
+    "| Steam Frame | — | — | — | — | — | — | — |",
+)
+
+
+def _dump(period: int, presents: list[int]) -> str:
+    lines = [str(period)]
+    for present in presents:
+        lines.append(f"{present}\t{present}\t{present}")
+    return "\n".join(lines) + "\n"
+
+
+def _presents(period: int, count: int, origin: int = 1_000_000_000) -> list[int]:
+    return [origin + index * period for index in range(count)]
+
+
+class SurfaceFlingerTest(unittest.TestCase):
+    def test_a_frame_under_half_a_period_late_is_not_a_drop(self) -> None:
+        period = 10_000_000
+        origin = 100_000_000
+        early = frame_budget.parse_surfaceflinger(
+            _dump(
+                period, [origin, origin + int(period * 1.4), origin + int(period * 2.4)]
+            )
+        )
+        self.assertEqual(early.dropped_frames, 0)
+        late = frame_budget.parse_surfaceflinger(
+            _dump(period, [origin, origin + int(period * 1.6)])
+        )
+        self.assertEqual(late.dropped_frames, 1)
+
+    def test_steady_90hz_has_no_drops(self) -> None:
+        report = frame_budget.parse_surfaceflinger(
+            _dump(PERIOD_90, _presents(PERIOD_90, 10))
+        )
+        self.assertEqual(report.frames, 10)
+        self.assertEqual(report.samples, 1)
+        self.assertAlmostEqual(report.refresh_hz, 90.0, places=2)
+        self.assertAlmostEqual(
+            report.average_frame_time_ms, PERIOD_90 / 1_000_000, places=3
+        )
+        self.assertAlmostEqual(
+            report.worst_frame_time_ms, PERIOD_90 / 1_000_000, places=3
+        )
+        self.assertEqual(report.dropped_frames, 0)
+        self.assertIsNone(report.note)
+
+    def test_a_gap_counts_missed_refreshes_and_the_worst_interval(self) -> None:
+        period = 10_000_000
+        origin = 100_000_000
+        presents = [origin, origin + period, origin + 2 * period, origin + 5 * period]
+        report = frame_budget.parse_surfaceflinger(_dump(period, presents))
+        self.assertEqual(report.dropped_frames, 2)
+        self.assertAlmostEqual(report.worst_frame_time_ms, 30.0, places=3)
+        self.assertAlmostEqual(report.average_frame_time_ms, 50.0 / 3, places=3)
+        self.assertAlmostEqual(report.refresh_hz, 100.0, places=2)
+
+    def test_overlapping_polls_are_counted_once(self) -> None:
+        once = _dump(PERIOD_90, _presents(PERIOD_90, 8))
+        report = frame_budget.parse_surfaceflinger(once + "\n" + once)
+        self.assertEqual(report.samples, 2)
+        self.assertEqual(report.frames, 8)
+        self.assertEqual(report.dropped_frames, 0)
+
+    def test_pending_fences_are_not_frame_times(self) -> None:
+        origin = 5_000_000_000
+        text = "\n".join(
+            [
+                str(PERIOD_90),
+                f"{origin}\t{origin}\t{origin}",
+                f"{origin}\t{frame_budget.INT64_MAX}\t{origin}",
+                "0\t0\t0",
+                f"{origin + PERIOD_90}\t{origin + PERIOD_90}\t{origin + PERIOD_90}",
+            ]
+        )
+        report = frame_budget.parse_surfaceflinger(text)
+        self.assertEqual(report.frames, 2)
+        self.assertAlmostEqual(
+            report.worst_frame_time_ms, PERIOD_90 / 1_000_000, places=3
+        )
+        self.assertLess(report.worst_frame_time_ms, 1000)
+
+    def test_period_only_does_not_invent_frame_times(self) -> None:
+        report = frame_budget.parse_surfaceflinger("11111111\n")
+        self.assertEqual(report.frames, 0)
+        self.assertIsNone(report.average_frame_time_ms)
+        self.assertIsNone(report.worst_frame_time_ms)
+        self.assertIsNone(report.dropped_frames)
+        summary = frame_budget.format_summary(report, None, "unspecified")
+        self.assertIn("surfaceflinger.refresh_hz=90", summary)
+        self.assertIn("surfaceflinger.average_frame_time_ms=unavailable", summary)
+        self.assertIn("surfaceflinger.worst_frame_time_ms=unavailable", summary)
+        self.assertIn("surfaceflinger.dropped_frames=unavailable", summary)
+        self.assertIn("surfaceflinger.gpu_time_ms=unavailable", summary)
+        self.assertIn("surfaceflinger.cpu_time_ms=unavailable", summary)
+        self.assertNotIn("surfaceflinger.average_frame_time_ms=0.000", summary)
+
+    def test_a_changing_refresh_period_is_not_averaged(self) -> None:
+        first = _dump(PERIOD_90, _presents(PERIOD_90, 4))
+        second = _dump(8_333_333, _presents(8_333_333, 4, origin=2_000_000_000))
+        report = frame_budget.parse_surfaceflinger(first + second)
+        self.assertIsNone(report.refresh_hz)
+        self.assertIsNone(report.dropped_frames)
+        self.assertIn("refresh period changed", report.note or "")
+        self.assertIsNotNone(report.average_frame_time_ms)
+
+    def test_layer_names_are_quoted_for_the_device_shell(self) -> None:
+        remote = frame_budget.latency_command("SurfaceView[pkg]#0").remote
+        self.assertEqual(
+            remote, "dumpsys SurfaceFlinger --latency 'SurfaceView[pkg]#0'"
+        )
+
+    def test_layer_prefers_the_app_surface_view(self) -> None:
+        listing = textwrap.dedent(
+            """
+            Background for com.cascadiacollections.paddlequest
+            SurfaceView[com.cascadiacollections.paddlequest/com.godot.game.GodotApp]#0
+            com.oculus.vrshell
+            """
+        )
+        self.assertEqual(
+            frame_budget.select_layer(listing),
+            "SurfaceView[com.cascadiacollections.paddlequest/com.godot.game.GodotApp]#0",
+        )
+        self.assertIsNone(frame_budget.select_layer("com.oculus.vrshell\n"))
+
+
+class OvrCsvTest(unittest.TestCase):
+    CSV = textwrap.dedent(
+        """\
+        timestamp,display_refresh_rate,average_frame_rate,stale_frame_count,stale_frames_consecutive,early_frame_count,app_gpu_time_microseconds,cpu_utilization_percentage,gpu_utilization_percentage,foveation_level
+        1000,90,90,0,0,1,6000,40,30,0
+        2000,90,88,2,2,0,8000,50,35,0
+        3000,90,90,0,0,0,7000,45,32,0
+        """
+    )
+
+    def test_csv_reports_gpu_time_and_leaves_cpu_time_absent(self) -> None:
+        report = frame_budget.parse_ovr_csv(self.CSV)
+        self.assertEqual(report.rows, 3)
+        self.assertEqual(report.display_refresh_hz, (90,))
+        self.assertAlmostEqual(report.average_fps, (90 + 88 + 90) / 3, places=3)
+        self.assertEqual(report.stale_frame_count_sum, 2)
+        self.assertEqual(report.stale_frame_count_max, 2)
+        self.assertEqual(report.consecutive_stale_max, 2)
+        self.assertEqual(report.early_frame_count_sum, 1)
+        self.assertAlmostEqual(report.app_gpu_time_ms_avg, 7.0, places=3)
+        self.assertAlmostEqual(report.app_gpu_time_ms_worst, 8.0, places=3)
+        self.assertAlmostEqual(report.cpu_utilization_pct_avg, 45.0, places=3)
+        self.assertAlmostEqual(report.timestamp_span_s, 2.0, places=3)
+        self.assertEqual(report.foveation_levels, (0,))
+        summary = frame_budget.format_summary(None, report, "not-found")
+        self.assertIn("ovr.app_gpu_time_ms_avg=7.000", summary)
+        self.assertIn("ovr.app_gpu_time_ms_worst=8.000", summary)
+        self.assertIn("ovr.app_cpu_time_ms=unavailable", summary)
+        self.assertIn("ovr.cpu_utilization_pct_avg=45", summary)
+        self.assertIn("ovr.foveation_level=0", summary)
+        self.assertNotIn("ovr.app_cpu_time_ms=0", summary)
+        self.assertNotIn("warning=", summary)
+
+    def test_display_names_map_and_missing_columns_stay_blank(self) -> None:
+        text = textwrap.dedent(
+            """\
+            Time (ms),Average FPS,App GPU Time (μs)
+            0,72,5000
+            1000,72,9000
+            """
+        )
+        report = frame_budget.parse_ovr_csv(text)
+        self.assertAlmostEqual(report.average_fps, 72.0, places=3)
+        self.assertAlmostEqual(report.app_gpu_time_ms_worst, 9.0, places=3)
+        self.assertIsNone(report.stale_frame_count_sum)
+        self.assertIsNone(report.display_refresh_hz or None)
+        self.assertIn("stale_frame_count", report.missing)
+        summary = frame_budget.format_summary(None, report, "unspecified")
+        self.assertIn("ovr.stale_frame_count_sum=unavailable", summary)
+        self.assertIn("ovr.display_refresh_hz=unavailable", summary)
+        self.assertNotIn("ovr.stale_frame_count_sum=0", summary)
+
+    def test_a_non_zero_foveation_column_is_called_out(self) -> None:
+        text = "foveation_level,average_frame_rate\n2,90\n"
+        report = frame_budget.parse_ovr_csv(text)
+        summary = frame_budget.format_summary(None, report, "unspecified")
+        self.assertIn("ovr.foveation_level=2", summary)
+        self.assertIn(
+            "warning=OVR Metrics recorded foveation_level other than 0", summary
+        )
+
+
+class CaptureContractTest(unittest.TestCase):
+    def test_setup_does_not_change_foveation_or_foreground_the_tool(self) -> None:
+        remotes = [command.remote for command in frame_budget.CAPTURE_SETUP]
+        joined = "\n".join(remotes)
+        self.assertNotIn("am start", joined)
+        self.assertNotIn("DISABLE_CSV", joined)
+        self.assertNotIn("setprop", joined)
+        self.assertNotIn("foveation_level=", joined)
+        self.assertTrue(
+            any(remote.endswith("--es stat foveation_level") for remote in remotes)
+        )
+        self.assertTrue(any("ENABLE_CSV" in remote for remote in remotes))
+        self.assertTrue(any("DISABLE_OVERLAY" in remote for remote in remotes))
+
+    def test_docs_quote_every_command(self) -> None:
+        doc = (ROOT / "docs" / "frame-budget.md").read_text()
+        for command in frame_budget.documented_shell_commands():
+            self.assertIn(command, doc, command)
+
+    def test_readme_table_is_a_placeholder(self) -> None:
+        for path in (ROOT / "README.md", ROOT / "docs" / "frame-budget.md"):
+            text = path.read_text()
+            for row in PLACEHOLDER_ROWS:
+                self.assertIn(row, text, path.name)
+                self.assertIsNone(__import__("re").search(r"\d", row))
+            self.assertIn("Refresh rate", text)
+            self.assertIn("Avg frame time", text)
+            self.assertIn("Worst frame time", text)
+            self.assertIn("Dropped / stale frames", text)
+            self.assertIn("GPU time", text)
+            self.assertIn("CPU time", text)
+
+    def test_shipping_renderer_stays_at_the_pin(self) -> None:
+        project = (ROOT / "project.godot").read_text()
+        self.assertIn('renderer/rendering_method="mobile"', project)
+        self.assertIn("openxr/foveation_level=0", project)
+        self.assertIn("openxr/foveation_dynamic=false", project)
+        self.assertNotIn("openxr/foveation_level=2", project)
+        self.assertEqual(frame_budget.shipping_warnings(project), ())
+        workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text()
+        self.assertIn("GODOT_VERSION: 4.7.2", workflow)
+
+    def test_level_2_would_be_flagged(self) -> None:
+        text = 'renderer/rendering_method="mobile"\nopenxr/foveation_level=2\n'
+        warnings = frame_budget.shipping_warnings(text)
+        self.assertTrue(any("foveation_level=2" in warning for warning in warnings))
+
+    def test_device_selection(self) -> None:
+        listing = textwrap.dedent(
+            """
+            List of devices attached
+            headset            device usb:1-1 product:hollywood
+            other              unauthorized
+            """
+        )
+        self.assertEqual(frame_budget.parse_devices(listing), ["headset"])
+        self.assertIsNone(frame_budget.device_error(["only"], ""))
+        self.assertIn("no adb device", frame_budget.device_error([], "") or "")
+        self.assertIn("more than one", frame_budget.device_error(["a", "b"], "") or "")
+        self.assertIn(
+            "ADB_TARGET=missing", frame_budget.device_error(["a"], "missing") or ""
+        )
+        self.assertIsNone(frame_budget.device_error(["a", "b"], "b"))
+
+    def test_summarize_cli_prints_the_parse_and_not_a_device_name(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            (directory / "surfaceflinger-latency.txt").write_text(
+                _dump(PERIOD_90, _presents(PERIOD_90, 5))
+            )
+            (directory / "surfaceflinger-layer.txt").write_text("synthetic-layer\n")
+            completed = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "tools" / "frame_budget.py"),
+                    "summarize",
+                    str(directory),
+                ],
+                check=False,
+                text=True,
+                capture_output=True,
+            )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIn("surfaceflinger.refresh_hz=90", completed.stdout)
+        self.assertIn("surfaceflinger.layer=synthetic-layer", completed.stdout)
+        self.assertIn("ovr.app_cpu_time_ms=unavailable", completed.stdout)
+        self.assertNotIn("Quest", completed.stdout)
+        self.assertNotIn("Steam Frame", completed.stdout)
+        self.assertNotIn("warning=", completed.stdout)
+
+    def test_capture_rejects_a_window_outside_the_rally_range(self) -> None:
+        self.assertEqual(frame_budget.capture(0), 2)
+        self.assertEqual(frame_budget.capture(frame_budget.MAX_SECONDS + 1), 2)
+
+    def test_justfile_exposes_the_recipe(self) -> None:
+        text = (ROOT / "justfile").read_text()
+        self.assertIn("frame-budget seconds=", text)
+        self.assertIn("tools/frame_budget.py capture --seconds", text)
+        self.assertIn("frame-budget-commands:", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

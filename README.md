@@ -28,6 +28,7 @@ just check       # headless smoke test of the rally loop
 just build       # debug APK -> build/paddleball.apk
 just deploy      # build + adb install
 just log         # adb logcat, filtered
+just frame-budget # 60s Quest rally sample -> build/frame-budget/
 just build-frame # Steam Frame binary -> build/paddlequest.arm64
 just sounds      # regenerate audio/*.wav from tools/make_sounds.py
 just version     # what version a build would identify as
@@ -384,18 +385,49 @@ Two things to know about that:
 
 ### Measuring it
 
-There is no recorded frame budget for this project yet, which means every
-performance claim here is inference. Before optimizing anything further,
-capture a 60-second rally on-device and write the numbers down:
+No rally frame budget has been recorded yet. The jukebox figures further up
+(`FPS=90/90`, `Stale=0`) are that probe, not this table.
+
+Record a continuous rally of about 60 seconds. On a Quest that is already
+in the rally:
 
 ```bash
-adb shell dumpsys SurfaceFlinger --latency   # or use OVR Metrics Tool
+just frame-budget
+adb shell dumpsys SurfaceFlinger --latency
 ```
 
-Foveation is the largest unclaimed win and is currently off - see
-`xr/openxr/foveation_level` in `project.godot` for why. Steam Frame has eye
-tracking and a completely different driver stack, so it is worth re-testing
-there rather than assuming the Godot-side path is broken generally.
+`just frame-budget` samples for 60 seconds and writes
+`build/frame-budget/<utc>/summary.txt`. A single SurfaceFlinger dump only
+keeps the last 127 frames, so the recipe polls that command across the
+whole rally and also records OVR Metrics Tool. Start that tool before the
+rally with `adb shell am start omms://app`. The rest of the commands, what
+each column means, and how to turn CSV recording back off are in
+[docs/frame-budget.md](docs/frame-budget.md). `just frame-budget-commands`
+prints those commands on a machine with no headset.
+
+Copy the summary into this table with the device name and the date. Leave a
+cell as — when that capture did not measure it. The recipe does not edit
+this file, and it does not change `project.godot`.
+
+| Device | Date | Refresh rate | Avg frame time | Worst frame time | Dropped / stale frames | GPU time | CPU time |
+|---|---|---|---|---|---|---|---|
+| Quest | — | — | — | — | — | — | — |
+| Steam Frame | — | — | — | — | — | — | — |
+
+The numbers to record are refresh rate, average frame time, worst frame
+time, dropped or stale frames, and GPU versus CPU time when the tool has
+them. OVR Metrics Tool has app GPU time and CPU utilization. It does not
+have app CPU time in milliseconds, so that cell stays — until something
+reports it. SurfaceFlinger has present intervals and missed refreshes, and
+no GPU/CPU split. Steam Frame is a different SoC and compositor; the Quest
+`adb` commands do not run there. Fill that row from a Frame session. Until
+then it stays —.
+
+Foveation is the largest unclaimed win and is currently off. See
+`xr/openxr/foveation_level` in `project.godot`: level 2 blacks out a Quest
+Pro on Godot 4.7.2. The baseline is that shipping setting. Steam Frame has
+eye tracking and a different driver stack, so re-test there rather than
+treating the Godot-side path as broken on every headset.
 
 ## The paddle mesh
 

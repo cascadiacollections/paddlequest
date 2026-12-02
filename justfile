@@ -116,6 +116,7 @@ lint:
     ruff format --check tools/
     python3 tools/make_sounds.py --check
     python3 tools/check_cursor_page.py
+    python3 tools/test_frame_budget.py
 
 # Apply the formatters rather than just checking them.
 format:
@@ -174,6 +175,17 @@ deploy: build install
 
 log:
     {{adb}} logcat -s godot:V GodotOpenXR:V
+
+# Sample a Quest rally that is already running and write a frame-budget
+# summary under build/frame-budget/. Default window is 60 seconds. Needs
+# adb. Does not launch the game, edit project.godot, or change foveation.
+# See docs/frame-budget.md for the commands and the columns to copy back.
+frame-budget seconds="60":
+    python3 tools/frame_budget.py capture --seconds {{seconds}}
+
+# Print those adb commands. No headset required.
+frame-budget-commands:
+    python3 tools/frame_budget.py commands
 
 devices:
     adb devices -l
