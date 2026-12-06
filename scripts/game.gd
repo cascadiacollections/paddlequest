@@ -31,6 +31,9 @@ var _since_progress := 0.0
 ## Bumped on every serve so a queued serve that has been superseded by a manual
 ## reset does not fire a second ball.
 var _serve_token := 0
+## A queued serve came due while the menu was open. Serving then would unfreeze
+## the ball behind the menu, so it waits for the menu to close.
+var _serve_on_close := false
 
 
 func _ready() -> void:
@@ -102,12 +105,17 @@ func _queue_serve() -> void:
 	_serve_token += 1
 	var token := _serve_token
 	await get_tree().create_timer(serve_delay).timeout
-	if token == _serve_token:
-		_serve()
+	if token != _serve_token:
+		return
+	if _menu.is_open():
+		_serve_on_close = true
+		return
+	_serve()
 
 
 func _serve() -> void:
 	_serve_token += 1
+	_serve_on_close = false
 	_rally = 0
 	_in_play = true
 	_since_progress = 0.0
@@ -117,6 +125,11 @@ func _serve() -> void:
 
 
 func _on_wall_hit(rally: int) -> void:
+	# Between a miss and the next serve the ball is dead, but the speed floor
+	# keeps it at rally pace and it can reach the front wall before the
+	# re-serve. That is not a return, and must not set a best.
+	if not _in_play:
+		return
 	_rally = rally
 	if _rally > _best:
 		_best = _rally
@@ -140,6 +153,12 @@ func _on_menu_opened() -> void:
 func _on_menu_closed() -> void:
 	_ball.freeze = false
 	_origin.set_locked(false)
+	if _serve_on_close:
+		# The serve came due behind the menu. Give the player the usual
+		# delay to get ready rather than serving the instant it closes.
+		_serve_on_close = false
+		_queue_serve()
+		return
 	# The rally is still where the player left it; serving again would be a
 	# surprise. The stall timer restarts so a long pause does not instantly
 	# trip it.
@@ -154,6 +173,8 @@ func _on_paddle_hit(_impact: float) -> void:
 
 
 func _on_target_hit(bonus: int) -> void:
+	if not _in_play:
+		return
 	_points += bonus
 	_since_progress = 0.0
 	_refresh_label()
