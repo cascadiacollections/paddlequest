@@ -31,7 +31,12 @@ func _install() -> void:
 	var source := ProjectSettings.globalize_path(SOURCE_DIR)
 	var target := ProjectSettings.globalize_path(PLUGIN_DIR)
 
+	# Gradle writes the AAR under build/. A release of the addon copies that
+	# file up next to the .gdap and deletes build/, which is what a project
+	# that dropped the zip in has. Either one is the binary to install.
 	var built := source.path_join(BUILT_BINARY)
+	if not FileAccess.file_exists(built):
+		built = source.path_join(BINARY)
 	if not FileAccess.file_exists(built):
 		push_warning(
 			(

@@ -29,12 +29,15 @@ func test_the_scene_sizes_the_surface_before_it_asks_for_one() -> void:
 	# with XR_ERROR_HANDLE_INVALID. Setting the size first skips that call
 	# entirely. Read as text because the order of the two lines is the whole
 	# point and a loaded scene has already lost it.
-	var scene := FileAccess.get_file_as_string("res://scenes/main.tscn")
-	var size_at := scene.find("android_surface_size")
-	var use_at := scene.find("use_android_surface")
-	assert_gt(size_at, -1, "the scene should set android_surface_size")
-	assert_gt(use_at, -1, "and use_android_surface")
-	assert_lt(size_at, use_at, "size must come first or the swapchain call fires early")
+	for path in ["res://scenes/main.tscn", "res://scenes/dev/jukebox_probe.tscn"]:
+		var scene := FileAccess.get_file_as_string(path)
+		var size_at := scene.find("android_surface_size")
+		var use_at := scene.find("use_android_surface")
+		assert_gt(size_at, -1, "%s should set android_surface_size" % path)
+		assert_gt(use_at, -1, "%s should set use_android_surface" % path)
+		assert_lt(
+			size_at, use_at, "%s must set size first or the swapchain call fires early" % path
+		)
 
 
 func test_the_probe_page_needs_nothing_the_panel_cannot_do() -> void:

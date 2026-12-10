@@ -128,7 +128,7 @@ const ACTION_CANCEL := 3
 ## same, so the default is 33.
 @export var cursor_interval_msec := 33
 
-## The Java shim that reaches what GDScript cannot. See tools/jukebox-shim.
+## The Java shim that reaches what GDScript cannot. See addons/xr_webview/android.
 ##
 ## WebSettings, WebViewClient and WebChromeClient are all unreachable from here
 ## - the first because its concrete class lives in the WebView provider's
@@ -265,13 +265,10 @@ color:rgb(0,0,0);padding:6px 14px">BOTTOM RIGHT</div>
 
 ## Draw the probe page instead of navigating to home_url.
 ##
-## On by default because on Android P and up the panel cannot do its real job
-## yet: _apply_settings() is unreachable, so JavaScript stays off, and
-## home_url cannot render whatever it points at. Loading it anyway would put
-## a broken page on the wall and tell us nothing. The probe tells us the one
-## thing still unknown - whether the compositor surface is alive.
-##
-## Turn this off once a settings shim exists.
+## On by default so an unconfigured panel proves the surface without
+## JavaScript or the network. A host that has set allowed_hosts and home_url
+## turns this off; Jukebox does. Leave it on when a grey panel might be the
+## surface rather than the page.
 @export var probe_only := true
 
 ## Serve home_url inside an iframe on our own page rather than navigating to it.
@@ -681,10 +678,10 @@ func _attach_web_view(surface) -> void:
 	var web_view_class = JavaClassWrapper.wrap("android.webkit.WebView")
 	_web_view = web_view_class.WebView(_presentation.getContext())
 
-	# Content on screen before anything that can fail. _apply_settings() aborts
-	# on Android P and up (see its comment); when it ran first, the abort took
-	# setContentView() and show() with it and the panel stayed grey with only a
-	# ClassNotFoundException to explain it.
+	# Show the view before configure. A direct getSettings() used to abort on
+	# Android P and take setContentView() with it; configure goes through the
+	# bridge now, and showing first still means a failed configure leaves the
+	# surface up rather than grey.
 	_presentation.setContentView(_web_view)
 	_presentation.show()
 	_report_java_exception("attaching the web view")
@@ -715,21 +712,14 @@ func _show_probe() -> void:
 	_report_java_exception("loading the probe page")
 
 
-## The three WebView settings this panel needs, none of which can currently be
-## applied from GDScript.
+## Applies the WebView settings GDScript cannot reach itself.
 ##
 ## Since Android P the WebView implementation lives in its own classloader.
 ## WebSettings is abstract and the instance behind it is
 ## com.android.webview.chromium.ContentSettingsAdapter, which the app
-## classloader cannot see. JavaClassWrapper wraps a return value by its
-## concrete class, so the wrap fails, getSettings() never becomes callable,
-## and the call below raises "Invalid call. Nonexistent function 'getSettings'"
-## and aborts this function. Reflection does not help: Method.invoke() has to
-## hand the same unwrappable object back across the same boundary.
-##
-## Left in place because it is correct, it works before Android P, and it is
-## what a Kotlin shim would replace - see the README. Called last, and only
-## when probe_only is off, so that its failure costs nothing already drawn.
+## classloader cannot see, so getSettings() cannot be wrapped. The bridge
+## takes the WebView and returns nothing, and the settings object stays in
+## Java. Called only when probe_only is off, after the view is already showing.
 func _apply_settings() -> void:
 	var bridge = JavaClassWrapper.wrap(BRIDGE_CLASS)
 	if bridge == null:
@@ -780,8 +770,13 @@ func _run_on_ui_thread(work: Callable) -> void:
 	if activity == null:
 		return
 
+	# load_url() can arrive on the Android UI thread while point_at() and
+	# send_touch() post from the Godot thread. The token is how the callback
+	# finds its own entry; two callers must not draw the same one.
+	_in_flight_lock.lock()
 	var token := _next_token
 	_next_token += 1
+	_in_flight_lock.unlock()
 
 	var once := func() -> void:
 		if work.is_valid():
