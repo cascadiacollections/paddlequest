@@ -34,6 +34,11 @@ var _serve_token := 0
 ## A queued serve came due while the menu was open. Serving then would unfreeze
 ## the ball behind the menu, so it waits for the menu to close.
 var _serve_on_close := false
+## The ball's motion when the menu froze it. Freezing makes the body static,
+## and the physics server zeroes a static body's velocity, so without this a
+## resumed rally drops dead from wherever it was paused.
+var _held_velocity := Vector3.ZERO
+var _held_spin := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -146,12 +151,16 @@ func _on_wall_hit(rally: int) -> void:
 func _on_menu_opened() -> void:
 	_was_in_play = _in_play
 	_in_play = false
+	_held_velocity = _ball.linear_velocity
+	_held_spin = _ball.angular_velocity
 	_ball.freeze = true
 	_origin.set_locked(true)
 
 
 func _on_menu_closed() -> void:
 	_ball.freeze = false
+	_ball.linear_velocity = _held_velocity
+	_ball.angular_velocity = _held_spin
 	_origin.set_locked(false)
 	if _serve_on_close:
 		# The serve came due behind the menu. Give the player the usual
