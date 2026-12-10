@@ -62,8 +62,12 @@ func apply_comfort_settings() -> void:
 	set_seated(SaveGame.load_setting("seated"))
 
 
+## Applied at once rather than on the next _process: the pause menu locks
+## locomotion while it is open, and that is where seated is toggled, so the
+## player would otherwise feel nothing until they closed it.
 func set_seated(seated: bool) -> void:
 	_seated = seated
+	_apply_height()
 
 
 ## Stop reading the sticks. The pause menu holds this while it is open: it
@@ -177,4 +181,8 @@ func _crouch_toward(amount: float, delta: float) -> void:
 		target = 0.0
 
 	_crouch = move_toward(_crouch, target, crouch_speed * delta)
+	_apply_height()
+
+
+func _apply_height() -> void:
 	position.y = _base_y - _crouch - (seated_drop if _seated else 0.0)

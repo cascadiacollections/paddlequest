@@ -7,6 +7,14 @@ extends Node3D
 ## Re-serve automatically if nothing has been hit for this long, so a stuck
 ## ball cannot wedge the game.
 @export var stall_timeout := 6.0
+## Inside faces of the court walls. The colliders overlap at the corners so a
+## ball cannot squeeze out between them, but if one ever does get out it is a
+## miss straight away rather than a ball the player waits stall_timeout for.
+@export var court_min := Vector3(-3.0, 0.0, -6.25)
+@export var court_max := Vector3(3.0, 4.5, 2.75)
+## How far past an inside face counts as out. More than the walls are thick,
+## so a ball pressed into a wall by a fast frame is not called out.
+@export var out_margin := 0.3
 
 @onready var _ball: RigidBody3D = $Ball
 @onready var _paddle: AnimatableBody3D = $Paddle
@@ -98,6 +106,9 @@ func _on_button(button: String) -> void:
 
 func _process(delta: float) -> void:
 	if not _in_play or _menu.is_open():
+		return
+	if _ball_out_of_court():
+		_miss()
 		return
 	_since_progress += delta
 	if _since_progress > stall_timeout:
@@ -192,8 +203,19 @@ func _on_target_hit(bonus: int) -> void:
 func _on_miss(body: Node3D) -> void:
 	if not _in_play or body != _ball:
 		return
+	_miss()
+
+
+func _miss() -> void:
 	_refresh_label("Miss!")
 	_queue_serve()
+
+
+func _ball_out_of_court() -> bool:
+	var p := _ball.global_position
+	var lo := court_min - Vector3.ONE * out_margin
+	var hi := court_max + Vector3.ONE * out_margin
+	return p.x < lo.x or p.y < lo.y or p.z < lo.z or p.x > hi.x or p.y > hi.y or p.z > hi.z
 
 
 func _refresh_label(message := "") -> void:

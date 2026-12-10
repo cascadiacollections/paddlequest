@@ -85,3 +85,19 @@ func test_saving_keeps_unrelated_keys() -> void:
 	assert_eq(config.load(TMP), OK, "the file should still parse")
 	assert_eq(config.get_value("settings", "comfort_vignette"), false, "unrelated key kept")
 	assert_eq(config.get_value("progress", "best_rally"), 9, "score updated")
+
+
+func test_the_game_saves_to_the_same_place_as_before() -> void:
+	# Moving this would silently reset every player's best and settings.
+	assert_eq(SaveGameScript.PATH, "user://progress.cfg", "the shipped save path")
+
+
+func test_calls_without_a_path_use_the_active_one() -> void:
+	var was: String = SaveGameScript.active_path
+	SaveGameScript.active_path = TMP
+	SaveGameScript.save_best(7)
+	SaveGameScript.save_setting("seated", true)
+	SaveGameScript.active_path = was
+
+	assert_eq(SaveGameScript.load_best(TMP), 7, "the score should land in the active file")
+	assert_true(SaveGameScript.load_setting("seated", TMP), "and so should the setting")
