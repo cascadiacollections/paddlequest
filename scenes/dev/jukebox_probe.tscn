@@ -70,8 +70,8 @@ vertical_alignment = 1
 [node name="SurfaceQuad" type="OpenXRCompositionLayerQuad" parent="XROrigin3D"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 1.5, -1.5)
 sort_order = 1
-use_android_surface = true
 android_surface_size = Vector2i(1280, 720)
+use_android_surface = true
 quad_size = Vector2(1.28, 0.72)
 script = ExtResource("2_jukebox")
 
