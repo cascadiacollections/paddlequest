@@ -50,6 +50,26 @@ func test_closing_resumes_the_rally() -> void:
 	assert_false(menu.visible, "and the panel put away")
 
 
+func test_resuming_keeps_the_ball_moving() -> void:
+	# Freezing a body zeroes its velocity in the physics server, so a ball
+	# released on resume used to drop dead from wherever it was paused.
+	await step(10)
+	var before := ball.linear_velocity
+	assert_gt(before.length(), 1.0, "the served ball should be moving")
+
+	menu.open()
+	await step(30)
+	menu.close()
+	await step(1)
+
+	assert_almost_eq(
+		ball.linear_velocity.z, before.z, 0.5, "the ball should carry on towards the wall"
+	)
+	assert_almost_eq(
+		ball.linear_velocity.length(), before.length(), 0.5, "and at the speed it was paused at"
+	)
+
+
 func test_locomotion_is_locked_while_the_menu_is_open() -> void:
 	# The menu navigates with the same thumbstick locomotion strafes with.
 	menu.open()
