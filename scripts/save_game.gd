@@ -23,9 +23,15 @@ const DEFAULTS := {
 	"seated": false,
 }
 
+## Where the functions below read and write when they are not given a path.
+## Always PATH in the game. The test suite points it at a throwaway file, so
+## a test run never reads or rewrites the player's real progress.
+static var active_path := PATH
+
 
 ## Best rally ever recorded, or 0 if there is nothing usable on disk.
-static func load_best(path: String = PATH) -> int:
+static func load_best(path: String = "") -> int:
+	path = _resolve(path)
 	var config := ConfigFile.new()
 	if config.load(path) != OK:
 		# Absent on a first run, unreadable if the file was truncated or is
@@ -42,7 +48,8 @@ static func load_best(path: String = PATH) -> int:
 
 
 ## Write `best` if it beats what is already stored. Returns whether it wrote.
-static func save_best(best: int, path: String = PATH) -> bool:
+static func save_best(best: int, path: String = "") -> bool:
+	path = _resolve(path)
 	if best <= load_best(path):
 		return false
 
@@ -60,7 +67,8 @@ static func save_best(best: int, path: String = PATH) -> bool:
 ## A stored setting, or its default if absent or the wrong type. Unknown keys
 ## return null rather than guessing, so a typo shows up as a crash in the
 ## caller instead of as a silently wrong default.
-static func load_setting(key: String, path: String = PATH) -> Variant:
+static func load_setting(key: String, path: String = "") -> Variant:
+	path = _resolve(path)
 	if not DEFAULTS.has(key):
 		push_error("Unknown setting '%s'" % key)
 		return null
@@ -78,7 +86,8 @@ static func load_setting(key: String, path: String = PATH) -> Variant:
 
 ## Returns whether it wrote. Loads first so the high score and the other
 ## settings survive.
-static func save_setting(key: String, value: Variant, path: String = PATH) -> bool:
+static func save_setting(key: String, value: Variant, path: String = "") -> bool:
+	path = _resolve(path)
 	if not DEFAULTS.has(key):
 		push_error("Unknown setting '%s'" % key)
 		return false
@@ -93,3 +102,7 @@ static func save_setting(key: String, value: Variant, path: String = PATH) -> bo
 		push_warning("Could not write %s; the setting will not persist." % path)
 		return false
 	return true
+
+
+static func _resolve(path: String) -> String:
+	return active_path if path.is_empty() else path

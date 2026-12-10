@@ -10,6 +10,10 @@ const MAIN := preload("res://scenes/main.tscn")
 
 const WALL_Z := -6.1
 const PHYSICS_HZ := 90.0
+## The scene reads and writes progress through SaveGame. Pointed here so the
+## suite neither rewrites the player's real save (the menu tests flip snap
+## turn, a long rally can raise the best) nor depends on what is in it.
+const TEST_SAVE := "user://test_scene_progress.cfg"
 
 var main: Node3D
 var ball: RigidBody3D
@@ -17,11 +21,19 @@ var game: Node3D
 
 
 func build_scene() -> void:
+	use_test_save()
 	main = MAIN.instantiate()
 	add_child_autofree(main)
 	game = main
 	ball = main.get_node("Ball")
 	await step(2)
+
+
+## Every scene starts from the defaults, as on a first run.
+func use_test_save() -> void:
+	SaveGame.active_path = TEST_SAVE
+	if FileAccess.file_exists(TEST_SAVE):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 
 
 ## Advance a fixed number of physics frames.

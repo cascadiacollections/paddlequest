@@ -42,19 +42,19 @@ roughness = 0.4
 size = Vector3(6, 0.2, 9)
 
 [sub_resource type="BoxShape3D" id="Shape_floor"]
-size = Vector3(6, 0.2, 9)
+size = Vector3(6.4, 0.2, 9.4)
 
 [sub_resource type="BoxMesh" id="Mesh_side"]
 size = Vector3(0.2, 4.5, 9)
 
 [sub_resource type="BoxShape3D" id="Shape_side"]
-size = Vector3(0.2, 4.5, 9)
+size = Vector3(0.2, 4.9, 9.4)
 
 [sub_resource type="BoxMesh" id="Mesh_end"]
 size = Vector3(6, 4.5, 0.2)
 
 [sub_resource type="BoxShape3D" id="Shape_end"]
-size = Vector3(6, 4.5, 0.2)
+size = Vector3(6.4, 4.9, 0.2)
 
 [sub_resource type="BoxShape3D" id="Shape_paddle"]
 size = Vector3(0.29, 0.32, 0.026)

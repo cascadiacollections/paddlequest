@@ -131,6 +131,29 @@ func test_a_toggle_takes_effect_immediately() -> void:
 	)
 
 
+func test_seated_takes_effect_while_the_menu_is_open() -> void:
+	# The menu locks locomotion, and seated used to be applied only by
+	# locomotion's _process, so the toggle did nothing until the menu closed.
+	menu.open()
+	await step(2)
+	var before := origin.position.y
+	while menu.selected_item() != menu.SEATED:
+		menu._move_selection(1)
+
+	menu.activate()
+	await step(2)
+	assert_true(menu.is_open(), "the menu should still be open")
+	assert_true(SaveGame.load_setting("seated"), "a fresh save starts standing, so now seated")
+	assert_almost_eq(
+		origin.position.y, before - origin.seated_drop, 0.01, "the origin should already be lower"
+	)
+
+
+func test_menu_toggles_do_not_touch_the_real_save() -> void:
+	assert_eq(SaveGame.active_path, TEST_SAVE, "the suite should save to its own file")
+	assert_ne(SaveGame.active_path, SaveGame.PATH, "never the player's")
+
+
 func test_the_panel_shows_every_row_and_marks_the_selection() -> void:
 	menu.open()
 	var label: Label3D = menu.get_node("Label")
