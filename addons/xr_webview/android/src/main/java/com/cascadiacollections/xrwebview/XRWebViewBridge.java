@@ -153,7 +153,8 @@ public final class XRWebViewBridge {
 			rest = rest.substring(scheme + 3);
 		}
 
-		for (String separator : new String[] {"/", "?", "#"}) {
+		// A browser reads a backslash as '/' in an https URL, so it ends the host too.
+		for (String separator : new String[] {"/", "\\", "?", "#"}) {
 			int at = rest.indexOf(separator);
 			if (at != -1) {
 				rest = rest.substring(0, at);

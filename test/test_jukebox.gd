@@ -116,6 +116,16 @@ func test_credentials_cannot_disguise_the_host() -> void:
 	assert_false(Jukebox.is_allowed("https://a@youtube.com@evil.example/", hosts), "twice over")
 
 
+func test_a_backslash_ends_the_host() -> void:
+	# A browser reads '\' as '/' in an https URL, so this goes to evil.example
+	# with a path of "\@youtube.com/". Reading the '@' as userinfo instead
+	# would let it through as YouTube.
+	var hosts := PackedStringArray(["youtube.com"])
+	assert_eq(Jukebox.host_of("https://evil.example\\@youtube.com/"), "evil.example", "host")
+	assert_false(Jukebox.is_allowed("https://evil.example\\@youtube.com/", hosts), "backslash")
+	assert_true(Jukebox.is_allowed("https://youtube.com\\watch", hosts), "a real one still passes")
+
+
 func test_only_https_is_allowed() -> void:
 	# file:// and content:// reach our own save data; javascript: runs in
 	# whatever is already loaded. None of them are a music service.

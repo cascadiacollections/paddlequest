@@ -349,7 +349,8 @@ static func host_of(url: String) -> String:
 		rest = rest.substr(scheme + 3)
 
 	# The authority ends at the first of these; everything after is not host.
-	for sep in ["/", "?", "#"]:
+	# A browser reads a backslash as '/' in an https URL, so it ends the host too.
+	for sep in ["/", "\\", "?", "#"]:
 		var at := rest.find(sep)
 		if at != -1:
 			rest = rest.substr(0, at)
