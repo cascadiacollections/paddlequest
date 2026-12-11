@@ -4,8 +4,8 @@ version: 2
 #
 # GitHub Actions only. Left out on purpose:
 # - gradle (addons/xr_webview/android): the wrapper and AGP are chosen by
-#   hand. Godot 4.7.2's export dexes the AAR with AGP 8.6.1, and AGP 9 cannot
-#   keep the Kotlin that export ships. See the comment in build.gradle.
+#   hand. Godot 4.8's export dexes the AAR with AGP 8.13.2, and AGP 9 cannot
+#   keep the Kotlin 2.1 that export ships. See the comment in build.gradle.
 # - docker (.devcontainer/Dockerfile): the base image tag picks the distro the
 #   JDK and Godot install steps are written for.
 updates:

@@ -1,5 +1,10 @@
 # Godot 4.8 beta 2 trial
 
+> **Update, 11 Dec 2026:** the pin is now **4.8-stable**. The same trial ran
+> clean on 4.8-stable against 4.7.2 (results below, under
+> [4.8-stable](#48-stable-11-dec-2026)). The beta 2 sections are kept as the
+> historical record; the pin table describes the state at the time.
+
 Opt-in check of this project on Godot 4.8 beta 2. The editor, CI and exports
 stay on the stable pin.
 
@@ -152,3 +157,62 @@ Headless cannot boot a headset. The device checklist is
 CI artifact. This repo has no iOS preset, and the shipped renderer is Mobile,
 so the Compatibility-renderer multiply check and any iOS pass are not things
 this trial could export.
+
+## 4.8-stable (11 Dec 2026)
+
+`GODOT_TRIAL_TAG=4.8-stable bash tools/godot_48_trial.sh`, locally (JDK 21,
+`ANDROID_HOME` set) and as the **Godot 4.8 trial** workflow dispatched with
+`4.8-stable` (run 48829347671). Same project at `origin/main` dfcf9ad (17
+test scripts), vendors 5.1.0-stable, GUT 9.7.1. Both exit 0, "trial
+finished clean". Sizes below are the local run; the CI APKs differ by a few
+bytes (signature), the Steam Frame binaries are the same size.
+
+| | 4.7.2 stable | 4.8-stable |
+|---|---|---|
+| Editor | `4.7.2.stable.official.ed1daf0bf` | `4.8.stable.official.6b1d9928d` |
+| Template build key | `4.7.2.stable` | `4.8.stable` |
+| Commit in editor and template | `ed1daf0bf001b61586d9930840f2f1394092c079` | `6b1d9928daae3867beddb1110a99468b4b09cf34` |
+| Imported resources | 66 | 66 |
+| GUT | 17/17 scripts, 116/116 tests, 566 asserts | 17/17 scripts, 116/116 tests, 566 asserts |
+| Smoke | exit 0, no script errors | exit 0, no script errors |
+| `project.godot` / `export_presets.cfg` rewritten | no | no |
+
+Template toolchain is the same as beta 2 apart from the vendors coordinate:
+AGP 8.13.2, Gradle wrapper 8.14.5, compile/min/target SDK 36/24/36,
+build-tools 36.1.0, Java 17, NDK 29.0.14206865, OpenXR loader 1.1.63,
+Kotlin 2.1.21 (unchanged from 4.7.2). `openxrVendorsVersion` is
+`5.2.1-stable`; as on beta 2 the APK did not take it, and both exports
+packaged the project's `godotopenxrvendors` 5.1.0-stable
+(`libgodotopenxrvendors.so` byte-identical, 3,898,192). 5.1.0 declares
+`compatibility_minimum` 4.6. Moving to vendors 5.2.x is a separate change
+that needs its own headset pass.
+
+The `xr_webview` AAR has no `org.godotengine:godot` dependency, so there is
+no godot-lib coordinate to move. Its AGP 8.13.2 now matches the template.
+
+| Artifact | 4.7.2 stable | 4.8-stable | 4.8 − 4.7.2 |
+|---|---:|---:|---:|
+| Quest release APK | 85,020,337 | 79,095,179 | −5,925,158 (−7.0%) |
+| Steam Frame `paddlequest.arm64` | 68,739,384 | 69,877,528 | +1,138,144 (+1.7%) |
+| `libgodot_android.so` (in APK) | 71,114,944 | 65,168,288 | −5,946,656 |
+| `libopenxr_loader.so` (in APK) | 1,656,736 | 1,662,216 | +5,480 |
+| `linux_release.arm64` template | 67,079,432 | 68,216,816 | +1,137,384 |
+
+The Steam Frame binary is again a stripped aarch64 PIE (GNU/Linux 3.7.0)
+on 4.8, non-PIE (5.15.0) on 4.7.2.
+
+Beta 2 findings, rechecked:
+
+- Still true: no GDScript change needed; Quest APK smaller, Steam Frame
+  binary slightly larger, both tracking the engine library; `XRWebViewBridge`
+  in the dex (2 references); manifest has `com.oculus.intent.category.VR`
+  and `questpro`.
+- Still true, 4.8 only: `EditorSettings not instantiated yet` for
+  `export/android/shutdown_adb_on_exit` after the APK gradle build. The APK
+  is complete. It is the only log line 4.8 adds over 4.7.2 across import,
+  GUT, smoke and both exports.
+- The OpenXR runtime and `hand_tracking` warnings are the same on both
+  engines, as before.
+
+Headless still cannot boot a headset. See
+`docs/godot-4.8-beta2-device-trial.md`.

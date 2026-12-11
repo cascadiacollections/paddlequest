@@ -1,6 +1,6 @@
 # Paddle Quest
 
-A solo wall-bounce paddle-ball demo for Meta Quest 3 / 3S, built with Godot 4.7 and OpenXR.
+A solo wall-bounce paddle-ball demo for Meta Quest 3 / 3S, built with Godot 4.8 and OpenXR.
 
 Your right controller is the paddle. Serve, keep the ball off the back of the court,
 and every clean return off the front wall extends the rally and speeds the ball up.
@@ -9,7 +9,7 @@ and every clean return off the front wall extends the rally and speeds the ball 
 
 Already set up on this machine, listed for a fresh clone:
 
-- Godot **4.7.2** with matching export templates
+- Godot **4.8** (4.8-stable) with matching export templates
 - JDK **21** (Godot's Gradle build does not support JDK 25) — `mise install java@temurin-21`
 - Android SDK at `~/Android/Sdk`
 - A debug keystore at `~/.local/share/godot/keystores/debug.keystore`
@@ -425,7 +425,8 @@ then it stays —.
 
 Foveation is the largest unclaimed win and is currently off. See
 `xr/openxr/foveation_level` in `project.godot`: level 2 blacks out a Quest
-Pro on Godot 4.7.2. The baseline is that shipping setting. Steam Frame has
+Pro on Godot 4.7.2, and has not been re-tested on 4.8 yet (issue #5). The
+baseline is that shipping setting. Steam Frame has
 eye tracking and a different driver stack, so re-test there rather than
 treating the Godot-side path as broken on every headset.
 
@@ -466,17 +467,18 @@ sound like one sample being retriggered.
 Godot and its export templates, and asserts the manifest still declares the
 Quest VR entry points before uploading the artifact.
 
-`.devcontainer/` pins Godot 4.7.2, JDK 21 and the Android SDK. It builds and
+`.devcontainer/` pins Godot 4.8, JDK 21 and the Android SDK. It builds and
 was verified to produce a working toolchain, but note it cannot help with the
 headset half of the loop - deploying and testing still needs local USB.
 
-Godot 4.8 pre-releases are an opt-in trial, not the pin. `just trial-48` (or
-the **Godot 4.8 trial** workflow, which is `workflow_dispatch` only and takes
-the version as an input, 4.8-beta5 by default) imports, tests and exports a
-copy of the project on that build with matching templates, and compares sizes
-with the stable pin. It does not replace `godot` on `PATH`. The recorded
-results and the device checklist are from beta 2:
-`docs/godot-4.8-beta2-trial.md`.
+The pin moved from 4.7.2 to 4.8-stable after the opt-in trial ran clean on
+it. `just trial-48` (or the **Godot 4.8 trial** workflow, which is
+`workflow_dispatch` only and takes a godot-builds tag as an input) imports,
+tests and exports a copy of the project on another build with matching
+templates, and compares sizes with the pin. It does not replace `godot` on
+`PATH`. The recorded results (beta 2, and 4.8-stable against 4.7.2) are in
+`docs/godot-4.8-beta2-trial.md`; the headset checklist is
+`docs/godot-4.8-beta2-device-trial.md`.
 
 Pushing a tag matching `v*` drafts a GitHub Release with both builds
 attached, using the `gh` CLI the runner already ships. It is a draft, so a

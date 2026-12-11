@@ -247,7 +247,7 @@ class CaptureContractTest(unittest.TestCase):
         self.assertNotIn("openxr/foveation_level=2", project)
         self.assertEqual(frame_budget.shipping_warnings(project), ())
         workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text()
-        self.assertIn("GODOT_VERSION: 4.7.2", workflow)
+        self.assertIn("GODOT_VERSION: 4.8", workflow)
 
     def test_level_2_would_be_flagged(self) -> None:
         text = 'renderer/rendering_method="mobile"\nopenxr/foveation_level=2\n'
