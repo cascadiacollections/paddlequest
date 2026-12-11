@@ -120,3 +120,22 @@ func test_an_unchanged_grip_does_not_reset_the_swing_sample() -> void:
 	assert_almost_eq(
 		paddle.swing_velocity.length(), speed, 0.001, "an unchanged grip should leave the sample"
 	)
+
+
+func test_a_snap_turn_is_not_a_swing() -> void:
+	# A snap turn rotates the XR origin about the head in one frame, and the
+	# controllers ride the origin, so the hand jumps a quarter of a metre
+	# without the player moving it. Read as a swing, that is the clamp's full
+	# 12 m/s into the next ball the paddle touches.
+	var origin: XROrigin3D = main.get_node("XROrigin3D")
+	var hand: XRController3D = origin.get_node("RightHand")
+	hand.position = Vector3(0.3, 1.1, -0.4)
+	origin.set("_snap_turn", true)
+	paddle.set_flat_mode(false)
+	paddle.reset_swing()
+	await step(4)
+	assert_almost_eq(paddle.swing_velocity.length(), 0.0, 0.01, "precondition: a hand at rest")
+
+	origin._turn(1.0, 1.0 / PHYSICS_HZ)
+	await step(1)
+	assert_almost_eq(paddle.swing_velocity.length(), 0.0, 0.01, "a snap turn is not a swing")
