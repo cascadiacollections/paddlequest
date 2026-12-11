@@ -12,6 +12,10 @@ extends XROrigin3D
 ## vignette knows to close in. True on the frame motion starts, false on the
 ## frame it stops.
 signal motion_changed(moving: bool)
+## Emitted after a snap turn has moved the player in one jump. The controllers
+## ride the origin, so everything they carry jumped with it, and anything that
+## derives a velocity from their position should not read that as motion.
+signal snap_turned
 
 @export var controller_path: NodePath
 @export var forward_controller_path: NodePath
@@ -127,6 +131,8 @@ func _turn(amount: float, delta: float) -> bool:
 	var rotated := offset.rotated(Vector3.UP, deg_to_rad(-degrees))
 	global_position = pivot + rotated
 	rotate_y(deg_to_rad(-degrees))
+	if _snap_turn:
+		snap_turned.emit()
 	return true
 
 

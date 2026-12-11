@@ -67,6 +67,9 @@ func _ready() -> void:
 	_right.button_pressed.connect(_on_button)
 	_menu.opened.connect(_on_menu_opened)
 	_menu.closed.connect(_on_menu_closed)
+	# A snap turn carries the hand a quarter of a metre in one frame. That is
+	# not a swing, and read as one it launches the next ball the paddle meets.
+	_origin.snap_turned.connect(_paddle.reset_swing)
 
 	_best = SaveGame.load_best()
 	_refresh_label("Swing to start")
