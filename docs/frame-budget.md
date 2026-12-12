@@ -13,7 +13,8 @@ and tracking continue (issue #5). Selecting the `foveation_level` column
 in OVR Metrics Tool only records the runtime value. It does not turn
 foveation on.
 
-Godot stays pinned at 4.7.2.
+Godot is pinned at 4.8. The level 2 result above is from 4.7.2 and has not
+been re-checked on 4.8.
 
 ## Numbers to record
 

@@ -26,10 +26,11 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # A godotengine/godot-builds release tag. It becomes part of download URLs and
-# cache paths, so only the pre-release tag shape is accepted.
+# cache paths, so only the release tag shape is accepted (pre-release or
+# -stable; godot-builds publishes stable tags too).
 TRIAL_TAG="${GODOT_TRIAL_TAG:-4.8-beta5}"
-if [[ ! "$TRIAL_TAG" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?-(dev|beta|rc)[0-9]+$ ]]; then
-  echo "GODOT_TRIAL_TAG must look like 4.8-beta5 or 4.8-rc1, got: $TRIAL_TAG" >&2
+if [[ ! "$TRIAL_TAG" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?-((dev|beta|rc)[0-9]+|stable)$ ]]; then
+  echo "GODOT_TRIAL_TAG must look like 4.8-beta5, 4.8-rc1 or 4.8-stable, got: $TRIAL_TAG" >&2
   exit 1
 fi
 TRIAL_REPO="godotengine/godot-builds"

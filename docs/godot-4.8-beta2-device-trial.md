@@ -1,5 +1,13 @@
 # Godot 4.8 beta 2 device trial
 
+> **Update, 11 Dec 2026:** the pin is now **4.8-stable**
+> (`4.8.stable.official.6b1d9928d`), so the CI artifact *is* a 4.8 build.
+> Run this checklist on the 4.8-stable CI artifact (Quest APK and Steam
+> Frame binary). Where it says beta 2, read 4.8-stable. Also re-run the
+> hardware issues against 4.8: #2 (physics interpolation / paddle latency),
+> #3 (Steam Frame grip offset), #4 (frame budget) and #5 (foveation, black
+> view at level 2 on 4.7.2).
+
 Confirm upstream fixes on a **4.8-beta2** export of this project. These are
 not known defects here. The build you ship is still 4.7.2 until that pin
 changes. Install the trial APK or Steam Frame binary from `just trial-48`,
