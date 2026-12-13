@@ -305,7 +305,9 @@ def parse_ovr_csv(text: str) -> OvrReport:
     app CPU time column to convert.
     """
     sample = text.lstrip("\ufeff")
-    reader = csv.DictReader(io.StringIO(sample))
+    # newline="" is what the csv module asks for: it finds the row ends
+    # itself, and without it a carriage return on its own is an error.
+    reader = csv.DictReader(io.StringIO(sample, newline=""))
     fieldnames = reader.fieldnames or []
     index: dict[str, str] = {}
     for original in fieldnames:

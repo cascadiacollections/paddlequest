@@ -239,6 +239,17 @@ class OvrCsvTest(unittest.TestCase):
         self.assertIn("ovr.stale_frame_count_sum=unavailable", summary)
         self.assertIn("ovr.average_frame_rate=unavailable", summary)
 
+    def test_a_bare_carriage_return_ends_a_row(self) -> None:
+        # Found by tools/fuzz_tools.py, csv_soup seed 4242 case 394: text
+        # with a carriage return that no line feed follows raised csv.Error.
+        # summarize reads the file in text mode, which hides this; a caller
+        # holding the raw text of a pulled CSV does not get that for free.
+        text = "average_frame_rate,stale_frame_count\r90,0\r88,2\r\n"
+        report = frame_budget.parse_ovr_csv(text)
+        self.assertEqual(report.rows, 2)
+        self.assertAlmostEqual(report.average_fps, 89.0, places=3)
+        self.assertEqual(report.stale_frame_count_sum, 2)
+
     def test_a_non_zero_foveation_column_is_called_out(self) -> None:
         text = "foveation_level,average_frame_rate\n2,90\n"
         report = frame_budget.parse_ovr_csv(text)
