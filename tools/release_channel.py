@@ -225,7 +225,10 @@ def _assert_no_secret_values(plan: dict, env: dict) -> None:
     blob = json.dumps(plan)
     for name in SECRET_ENV:
         value = env.get(name, "").strip()
-        if len(value) >= 4 and value in blob:
+        # Looked for as the blob would spell it. json.dumps escapes quotes,
+        # backslashes, line breaks and everything outside ASCII, so the raw
+        # value of a secret holding any of those is never in there.
+        if len(value) >= 4 and json.dumps(value)[1:-1] in blob:
             sys.exit(f"refusing to write the plan: it contains the value of {name}")
 
 
