@@ -100,6 +100,16 @@ class SurfaceFlingerTest(unittest.TestCase):
         )
         self.assertLess(report.worst_frame_time_ms, 1000)
 
+    def test_a_digit_that_is_not_a_number_is_skipped(self) -> None:
+        # Found by tools/fuzz_tools.py, latency_soup seed 4242 case 0: a line
+        # holding "③" raised ValueError out of int() and took the summary of
+        # an otherwise good capture with it.
+        text = _dump(PERIOD_90, _presents(PERIOD_90, 3)) + "③\n²\t²\t²\n١٢٣ ³\n"
+        report = frame_budget.parse_surfaceflinger(text)
+        self.assertEqual(report.frames, 3)
+        self.assertEqual(report.samples, 1)
+        self.assertEqual(report.dropped_frames, 0)
+
     def test_period_only_does_not_invent_frame_times(self) -> None:
         report = frame_budget.parse_surfaceflinger("11111111\n")
         self.assertEqual(report.frames, 0)

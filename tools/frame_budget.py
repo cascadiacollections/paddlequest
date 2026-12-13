@@ -172,7 +172,8 @@ class OvrReport:
 
 
 def _is_digits(token: str) -> bool:
-    return token.isdigit()
+    # isdigit() alone also takes "²" and "③", which int() then refuses.
+    return token.isascii() and token.isdigit()
 
 
 def _median(values: list[int]) -> int:
