@@ -350,6 +350,27 @@ class CaptureContractTest(unittest.TestCase):
         self.assertNotIn("Steam Frame", completed.stdout)
         self.assertNotIn("warning=", completed.stdout)
 
+    def test_bytes_that_are_not_text_do_not_stop_the_summary(self) -> None:
+        # Found by tools/fuzz_tools.py, capture_dir seed 4242 case 0: a
+        # capture file holding a byte that is not UTF-8 raised
+        # UnicodeDecodeError, so one bad byte cost the whole summary.
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            dump = _dump(PERIOD_90, _presents(PERIOD_90, 5)).encode()
+            (directory / "surfaceflinger-latency.txt").write_bytes(
+                dump + b"\xb6\xff 12 \x8e\n"
+            )
+            (directory / "ovr-metrics.csv").write_bytes(
+                b"average_frame_rate,stale_frame_count\n90,0\n\xff\xfe,1\n88,\xae\n"
+            )
+            (directory / "surfaceflinger-layer.txt").write_bytes(b"layer\xff\n")
+            summary = frame_budget.summarize_dir(directory, "")
+        self.assertIn("surfaceflinger.frames=5", summary)
+        self.assertIn("surfaceflinger.dropped_frames=0", summary)
+        self.assertIn("ovr.rows=3", summary)
+        self.assertIn("ovr.average_frame_rate=89.000", summary)
+        self.assertIn("ovr.stale_frame_count_sum=1", summary)
+
     def test_capture_rejects_a_window_outside_the_rally_range(self) -> None:
         self.assertEqual(frame_budget.capture(0), 2)
         self.assertEqual(frame_budget.capture(frame_budget.MAX_SECONDS + 1), 2)

@@ -597,21 +597,24 @@ def shipping_warnings(project_text: str) -> tuple[str, ...]:
 
 
 def summarize_dir(path: Path, project_text: str | None = None) -> str:
+    # errors="replace" on the capture files: a pull that was cut short or
+    # was never text still gets a summary of whatever lines survive, and the
+    # parsers below already skip a line they cannot read.
     latency_path = path / "surfaceflinger-latency.txt"
     surface = (
-        parse_surfaceflinger(latency_path.read_text())
+        parse_surfaceflinger(latency_path.read_text(errors="replace"))
         if latency_path.is_file()
         else None
     )
     csv_path = path / "ovr-metrics.csv"
     ovr = (
-        parse_ovr_csv(csv_path.read_text())
+        parse_ovr_csv(csv_path.read_text(errors="replace"))
         if csv_path.is_file() and csv_path.stat().st_size
         else None
     )
     layer_path = path / "surfaceflinger-layer.txt"
     if layer_path.is_file():
-        layer = layer_path.read_text().strip() or "unspecified"
+        layer = layer_path.read_text(errors="replace").strip() or "unspecified"
     else:
         layer = "unspecified"
     if project_text is None and (ROOT / "project.godot").is_file():
