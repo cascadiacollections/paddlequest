@@ -25,6 +25,7 @@ vendor loader and the `com.oculus.intent.category.VR` launch category.
 ```bash
 just play        # flat on the desktop, mouse moves the paddle
 just check       # headless smoke test of the rally loop
+just fuzz        # seeded random and hostile input against the game logic and tools
 just build       # debug APK -> build/paddleball.apk
 just deploy      # build + adb install
 just log         # adb logcat, filtered
@@ -460,6 +461,27 @@ surface: paddle, front wall, floor, and the wall sample lower and quieter for
 the side walls, ceiling and back wall. Pitch and level ride the impact speed,
 with a little random spread on top so repeated hits at the same speed do not
 sound like one sample being retriggered.
+
+## Fuzzing
+
+`just fuzz` throws seeded random and deliberately broken input at the parts
+of the game that take input from outside - save files, ball physics,
+locomotion, the pause and serve state machine, the wall targets, the web
+panel's allowlist - and at the Python tools, and checks what has to hold
+whatever went in: nothing throws, nothing goes NaN, a clamp holds, the game
+never wedges. It lives beside the regression suite (`test/fuzz_*.gd` under
+GUT, `tools/fuzz_tools.py` under `unittest`) and is not part of `just test`.
+
+```bash
+just fuzz                                  # fixed seeds, well under a minute
+FUZZ_SCALE=20 just fuzz                    # a long run
+FUZZ_SEEDS=4242 FUZZ_ONLY=713 just fuzz    # replay the case a failure names
+```
+
+The seeds are fixed, so CI runs the same cases on every commit, and every
+failure prints the seed and case number that reproduce it. What each target
+covers, how replay works, and what to do with a finding are in
+`docs/fuzzing.md`.
 
 ## CI and containers
 
