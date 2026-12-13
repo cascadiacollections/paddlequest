@@ -117,6 +117,7 @@ lint:
     python3 tools/make_sounds.py --check
     python3 tools/check_cursor_page.py
     python3 tools/test_frame_budget.py
+    python3 tools/test_stamp_version.py
 
 # Apply the formatters rather than just checking them.
 format:

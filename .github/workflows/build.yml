@@ -64,6 +64,8 @@ jobs:
           # Frame-budget math, from synthetic dumps. No headset, and the
           # fixtures are not device measurements.
           python3 tools/test_frame_budget.py
+          # The version stamp, which every exported build goes through.
+          python3 tools/test_stamp_version.py
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6

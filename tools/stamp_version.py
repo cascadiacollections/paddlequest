@@ -53,6 +53,19 @@ def default_name() -> str:
     return f"0.0.0-{sha}" if sha else "0.0.0"
 
 
+def quoted(value: str) -> str:
+    """A string the way Godot writes one into a config file."""
+    for raw, escaped in (
+        ("\\", "\\\\"),
+        ('"', '\\"'),
+        ("\n", "\\n"),
+        ("\r", "\\r"),
+        ("\t", "\\t"),
+    ):
+        value = value.replace(raw, escaped)
+    return f'"{value}"'
+
+
 def stamp(text: str, code: int, name: str) -> str:
     """Rewrite version/code and version/name inside the Android preset only."""
     start = text.index(SECTION)
@@ -61,11 +74,13 @@ def stamp(text: str, code: int, name: str) -> str:
     end = len(text) if nxt == -1 else nxt
     body = text[start:end]
 
+    # The replacements are functions so that re does not read them as
+    # templates: in one, a backslash in the name is a group reference.
     body, n_code = re.subn(
-        r"^version/code=.*$", f"version/code={code}", body, flags=re.M
+        r"^version/code=.*$", lambda _: f"version/code={code}", body, flags=re.M
     )
     body, n_name = re.subn(
-        r"^version/name=.*$", f'version/name="{name}"', body, flags=re.M
+        r"^version/name=.*$", lambda _: "version/name=" + quoted(name), body, flags=re.M
     )
     if n_code != 1 or n_name != 1:
         sys.exit(
