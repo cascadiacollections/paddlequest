@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import math
 import os
 import re
 import shlex
@@ -267,9 +268,12 @@ def _float_cell(raw: str | None) -> float | None:
     if not text or text.lower() in {"na", "n/a", "null", "-"}:
         return None
     try:
-        return float(text)
+        value = float(text)
     except ValueError:
         return None
+    # float() reads "nan" and "inf" too. One of either in a column would
+    # replace that column's average with itself.
+    return value if math.isfinite(value) else None
 
 
 def _mean(values: list[float]) -> float | None:
@@ -378,7 +382,7 @@ def parse_ovr_csv(text: str) -> OvrReport:
 
 
 def _hz(value: float | None) -> str:
-    if value is None:
+    if value is None or not math.isfinite(value):
         return "unavailable"
     rounded = round(value, 2)
     if abs(rounded - round(rounded)) < 1e-9:
@@ -387,13 +391,13 @@ def _hz(value: float | None) -> str:
 
 
 def _ms(value: float | None) -> str:
-    if value is None:
+    if value is None or not math.isfinite(value):
         return "unavailable"
     return f"{value:.3f}"
 
 
 def _count(value: float | int | None) -> str:
-    if value is None:
+    if value is None or not math.isfinite(value):
         return "unavailable"
     number = float(value)
     if abs(number - round(number)) < 1e-6:

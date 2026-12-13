@@ -207,6 +207,38 @@ class OvrCsvTest(unittest.TestCase):
         self.assertIn("ovr.display_refresh_hz=unavailable", summary)
         self.assertNotIn("ovr.stale_frame_count_sum=0", summary)
 
+    def test_a_cell_that_is_not_a_finite_number_is_a_missing_cell(self) -> None:
+        # Found by tools/fuzz_tools.py, csv_soup seed 4242 cases 10 and 19:
+        # float() accepts "nan" and "inf". One "nan" turned a column's
+        # average into nan, and an "inf" in a counted column raised
+        # OverflowError out of format_summary().
+        text = textwrap.dedent(
+            """\
+            average_frame_rate,stale_frame_count,app_gpu_time_microseconds
+            90,0,6000
+            nan,inf,-inf
+            NaN,Infinity,8000
+            88,2,7000
+            """
+        )
+        report = frame_budget.parse_ovr_csv(text)
+        self.assertEqual(report.rows, 4)
+        self.assertAlmostEqual(report.average_fps, 89.0, places=3)
+        self.assertEqual(report.stale_frame_count_sum, 2)
+        self.assertAlmostEqual(report.app_gpu_time_ms_worst, 8.0, places=3)
+        summary = frame_budget.format_summary(None, report, "unspecified")
+        self.assertIn("ovr.average_frame_rate=89.000", summary)
+        self.assertIn("ovr.stale_frame_count_sum=2", summary)
+
+    def test_a_total_too_large_for_a_float_is_unavailable(self) -> None:
+        # The same OverflowError by another road: cells that are finite one
+        # at a time and are not once added up.
+        text = "stale_frame_count,average_frame_rate\n1e308,1e308\n1e308,1e308\n"
+        report = frame_budget.parse_ovr_csv(text)
+        summary = frame_budget.format_summary(None, report, "unspecified")
+        self.assertIn("ovr.stale_frame_count_sum=unavailable", summary)
+        self.assertIn("ovr.average_frame_rate=unavailable", summary)
+
     def test_a_non_zero_foveation_column_is_called_out(self) -> None:
         text = "foveation_level,average_frame_rate\n2,90\n"
         report = frame_budget.parse_ovr_csv(text)
