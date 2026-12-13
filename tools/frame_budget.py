@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import math
 import os
 import re
 import shlex
@@ -172,7 +173,8 @@ class OvrReport:
 
 
 def _is_digits(token: str) -> bool:
-    return token.isdigit()
+    # isdigit() alone also takes "²" and "③", which int() then refuses.
+    return token.isascii() and token.isdigit()
 
 
 def _median(values: list[int]) -> int:
@@ -266,9 +268,12 @@ def _float_cell(raw: str | None) -> float | None:
     if not text or text.lower() in {"na", "n/a", "null", "-"}:
         return None
     try:
-        return float(text)
+        value = float(text)
     except ValueError:
         return None
+    # float() reads "nan" and "inf" too. One of either in a column would
+    # replace that column's average with itself.
+    return value if math.isfinite(value) else None
 
 
 def _mean(values: list[float]) -> float | None:
@@ -300,7 +305,9 @@ def parse_ovr_csv(text: str) -> OvrReport:
     app CPU time column to convert.
     """
     sample = text.lstrip("\ufeff")
-    reader = csv.DictReader(io.StringIO(sample))
+    # newline="" is what the csv module asks for: it finds the row ends
+    # itself, and without it a carriage return on its own is an error.
+    reader = csv.DictReader(io.StringIO(sample, newline=""))
     fieldnames = reader.fieldnames or []
     index: dict[str, str] = {}
     for original in fieldnames:
@@ -377,7 +384,7 @@ def parse_ovr_csv(text: str) -> OvrReport:
 
 
 def _hz(value: float | None) -> str:
-    if value is None:
+    if value is None or not math.isfinite(value):
         return "unavailable"
     rounded = round(value, 2)
     if abs(rounded - round(rounded)) < 1e-9:
@@ -386,13 +393,13 @@ def _hz(value: float | None) -> str:
 
 
 def _ms(value: float | None) -> str:
-    if value is None:
+    if value is None or not math.isfinite(value):
         return "unavailable"
     return f"{value:.3f}"
 
 
 def _count(value: float | int | None) -> str:
-    if value is None:
+    if value is None or not math.isfinite(value):
         return "unavailable"
     number = float(value)
     if abs(number - round(number)) < 1e-6:
@@ -590,21 +597,24 @@ def shipping_warnings(project_text: str) -> tuple[str, ...]:
 
 
 def summarize_dir(path: Path, project_text: str | None = None) -> str:
+    # errors="replace" on the capture files: a pull that was cut short or
+    # was never text still gets a summary of whatever lines survive, and the
+    # parsers below already skip a line they cannot read.
     latency_path = path / "surfaceflinger-latency.txt"
     surface = (
-        parse_surfaceflinger(latency_path.read_text())
+        parse_surfaceflinger(latency_path.read_text(errors="replace"))
         if latency_path.is_file()
         else None
     )
     csv_path = path / "ovr-metrics.csv"
     ovr = (
-        parse_ovr_csv(csv_path.read_text())
+        parse_ovr_csv(csv_path.read_text(errors="replace"))
         if csv_path.is_file() and csv_path.stat().st_size
         else None
     )
     layer_path = path / "surfaceflinger-layer.txt"
     if layer_path.is_file():
-        layer = layer_path.read_text().strip() or "unspecified"
+        layer = layer_path.read_text(errors="replace").strip() or "unspecified"
     else:
         layer = "unspecified"
     if project_text is None and (ROOT / "project.godot").is_file():

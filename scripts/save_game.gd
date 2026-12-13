@@ -13,6 +13,8 @@ const PATH := "user://progress.cfg"
 const SECTION := "progress"
 const BEST_KEY := "best_rally"
 const SETTINGS := "settings"
+## 2^63, the first float past the end of the int range.
+const INT_END := 9223372036854775808.0
 
 ## Comfort defaults are the comfortable ones. Someone who needs tunnelling
 ## should not have to discover the menu before they can play without feeling
@@ -42,6 +44,12 @@ static func load_best(path: String = "") -> int:
 	# A hand-edited file can put anything here, including a string or a
 	# dictionary. Anything that is not a sane count is not a high score.
 	if not (stored is int or stored is float):
+		return 0
+	# Nor is a float with no int to turn into: inf, nan, 1e30. What int()
+	# makes of one is left to the CPU - a negative number on x86, the largest
+	# int there is on the ARM in a headset, and that as a high score can be
+	# neither beaten nor overwritten.
+	if stored is float and not absf(stored) < INT_END:
 		return 0
 	var best := int(stored)
 	return best if best > 0 else 0

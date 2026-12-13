@@ -65,6 +65,21 @@ sounds:
 test:
     godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://test -gexit -gprefix=test_
 
+# Fuzz suite: seeded random and hostile input against the tools
+# (tools/fuzz_tools.py) and the game logic (test/fuzz_*.gd, under GUT). The
+# seeds are fixed, so two runs of the same tree run the same cases, and a
+# failure prints the seed and case number that replay it:
+#   FUZZ_SEEDS=4242 FUZZ_ONLY=713 just fuzz
+#   FUZZ_SCALE=20 just fuzz                  # 20 times the cases, for a long run
+#   just fuzz -gselect=fuzz_ball             # one file; the rest goes to GUT
+# --fixed-fps 90 makes a frame 1/90 s of game time however long it took to
+# run, which is what lets a failing case be replayed, and it stops the
+# engine waiting for the wall clock: a two-second rally costs 180 frames,
+# not two seconds. See docs/fuzzing.md.
+fuzz *gut_args:
+    python3 tools/fuzz_tools.py
+    godot --headless --fixed-fps 90 -s addons/gut/gut_cmdln.gd -gdir=res://test -gexit -gprefix=fuzz_ {{gut_args}}
+
 # Opt-in Godot trial build (4.8-beta5 unless GODOT_TRIAL_TAG names another
 # godot-builds tag, e.g. a 4.9 pre-release). Downloads that editor and its matching
 # templates into a cache, and does not install them over `godot` on PATH.
@@ -117,6 +132,7 @@ lint:
     python3 tools/make_sounds.py --check
     python3 tools/check_cursor_page.py
     python3 tools/test_frame_budget.py
+    python3 tools/test_stamp_version.py
 
 # Apply the formatters rather than just checking them.
 format:

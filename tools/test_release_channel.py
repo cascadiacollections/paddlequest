@@ -89,6 +89,25 @@ class ReleaseChannelTest(unittest.TestCase):
         self.assertNotIn(CANARY, blob)
         self.assertIn("Paddle Quest v1.2.3", plan["channels"]["horizon"]["command"])
 
+    def test_the_leak_check_sees_a_secret_that_json_would_escape(self) -> None:
+        # Found by tools/fuzz_tools.py, plan_guard seed 4242 cases 0 to 3.
+        # The check looked for the raw value in json.dumps(plan), where a
+        # quote, a backslash, a line break or a non-ASCII character is
+        # written as an escape - so a secret holding one was never found.
+        for secret in (
+            "/密码密码",
+            'say "cheese"',
+            "back\\slash",
+            "two\nlines",
+            "pä55wörd",
+        ):
+            env = _env_with({"HORIZON_APP_SECRET": secret})
+            plan = release_channel.build_plan(env, _root(), 1, "v1")
+            release_channel._assert_no_secret_values(plan, env)
+            plan["channels"]["horizon"]["command"].append("--app-secret=" + secret)
+            with self.assertRaises(SystemExit, msg=repr(secret)):
+                release_channel._assert_no_secret_values(plan, env)
+
     def test_an_unknown_age_group_is_not_ready(self) -> None:
         env = _env_with({name: "x" for name in release_channel.HORIZON_SECRETS})
         env[release_channel.HORIZON_AGE_GROUP] = "EVERYONE"

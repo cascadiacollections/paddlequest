@@ -100,6 +100,16 @@ class SurfaceFlingerTest(unittest.TestCase):
         )
         self.assertLess(report.worst_frame_time_ms, 1000)
 
+    def test_a_digit_that_is_not_a_number_is_skipped(self) -> None:
+        # Found by tools/fuzz_tools.py, latency_soup seed 4242 case 0: a line
+        # holding "③" raised ValueError out of int() and took the summary of
+        # an otherwise good capture with it.
+        text = _dump(PERIOD_90, _presents(PERIOD_90, 3)) + "③\n²\t²\t²\n١٢٣ ³\n"
+        report = frame_budget.parse_surfaceflinger(text)
+        self.assertEqual(report.frames, 3)
+        self.assertEqual(report.samples, 1)
+        self.assertEqual(report.dropped_frames, 0)
+
     def test_period_only_does_not_invent_frame_times(self) -> None:
         report = frame_budget.parse_surfaceflinger("11111111\n")
         self.assertEqual(report.frames, 0)
@@ -196,6 +206,49 @@ class OvrCsvTest(unittest.TestCase):
         self.assertIn("ovr.stale_frame_count_sum=unavailable", summary)
         self.assertIn("ovr.display_refresh_hz=unavailable", summary)
         self.assertNotIn("ovr.stale_frame_count_sum=0", summary)
+
+    def test_a_cell_that_is_not_a_finite_number_is_a_missing_cell(self) -> None:
+        # Found by tools/fuzz_tools.py, csv_soup seed 4242 cases 10 and 19:
+        # float() accepts "nan" and "inf". One "nan" turned a column's
+        # average into nan, and an "inf" in a counted column raised
+        # OverflowError out of format_summary().
+        text = textwrap.dedent(
+            """\
+            average_frame_rate,stale_frame_count,app_gpu_time_microseconds
+            90,0,6000
+            nan,inf,-inf
+            NaN,Infinity,8000
+            88,2,7000
+            """
+        )
+        report = frame_budget.parse_ovr_csv(text)
+        self.assertEqual(report.rows, 4)
+        self.assertAlmostEqual(report.average_fps, 89.0, places=3)
+        self.assertEqual(report.stale_frame_count_sum, 2)
+        self.assertAlmostEqual(report.app_gpu_time_ms_worst, 8.0, places=3)
+        summary = frame_budget.format_summary(None, report, "unspecified")
+        self.assertIn("ovr.average_frame_rate=89.000", summary)
+        self.assertIn("ovr.stale_frame_count_sum=2", summary)
+
+    def test_a_total_too_large_for_a_float_is_unavailable(self) -> None:
+        # The same OverflowError by another road: cells that are finite one
+        # at a time and are not once added up.
+        text = "stale_frame_count,average_frame_rate\n1e308,1e308\n1e308,1e308\n"
+        report = frame_budget.parse_ovr_csv(text)
+        summary = frame_budget.format_summary(None, report, "unspecified")
+        self.assertIn("ovr.stale_frame_count_sum=unavailable", summary)
+        self.assertIn("ovr.average_frame_rate=unavailable", summary)
+
+    def test_a_bare_carriage_return_ends_a_row(self) -> None:
+        # Found by tools/fuzz_tools.py, csv_soup seed 4242 case 394: text
+        # with a carriage return that no line feed follows raised csv.Error.
+        # summarize reads the file in text mode, which hides this; a caller
+        # holding the raw text of a pulled CSV does not get that for free.
+        text = "average_frame_rate,stale_frame_count\r90,0\r88,2\r\n"
+        report = frame_budget.parse_ovr_csv(text)
+        self.assertEqual(report.rows, 2)
+        self.assertAlmostEqual(report.average_fps, 89.0, places=3)
+        self.assertEqual(report.stale_frame_count_sum, 2)
 
     def test_a_non_zero_foveation_column_is_called_out(self) -> None:
         text = "foveation_level,average_frame_rate\n2,90\n"
@@ -296,6 +349,27 @@ class CaptureContractTest(unittest.TestCase):
         self.assertNotIn("Quest", completed.stdout)
         self.assertNotIn("Steam Frame", completed.stdout)
         self.assertNotIn("warning=", completed.stdout)
+
+    def test_bytes_that_are_not_text_do_not_stop_the_summary(self) -> None:
+        # Found by tools/fuzz_tools.py, capture_dir seed 4242 case 0: a
+        # capture file holding a byte that is not UTF-8 raised
+        # UnicodeDecodeError, so one bad byte cost the whole summary.
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            dump = _dump(PERIOD_90, _presents(PERIOD_90, 5)).encode()
+            (directory / "surfaceflinger-latency.txt").write_bytes(
+                dump + b"\xb6\xff 12 \x8e\n"
+            )
+            (directory / "ovr-metrics.csv").write_bytes(
+                b"average_frame_rate,stale_frame_count\n90,0\n\xff\xfe,1\n88,\xae\n"
+            )
+            (directory / "surfaceflinger-layer.txt").write_bytes(b"layer\xff\n")
+            summary = frame_budget.summarize_dir(directory, "")
+        self.assertIn("surfaceflinger.frames=5", summary)
+        self.assertIn("surfaceflinger.dropped_frames=0", summary)
+        self.assertIn("ovr.rows=3", summary)
+        self.assertIn("ovr.average_frame_rate=89.000", summary)
+        self.assertIn("ovr.stale_frame_count_sum=1", summary)
 
     def test_capture_rejects_a_window_outside_the_rally_range(self) -> None:
         self.assertEqual(frame_budget.capture(0), 2)
