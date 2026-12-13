@@ -75,6 +75,23 @@ func test_a_negative_score_reads_as_zero() -> void:
 	assert_eq(SaveGameScript.load_best(TMP), 0, "a negative rally count is not a score")
 
 
+func test_a_score_too_big_to_be_a_count_reads_as_zero() -> void:
+	# Turned up while writing the model for fuzz_save_game.gd: there is no
+	# single right answer for int(inf), so the model could not say what these
+	# files should read as. On the x86 this suite runs on the conversion
+	# comes out negative and they read as 0 with or without the check in
+	# load_best(); on ARM it saturates, and the file would read as a best of
+	# 9223372036854775807 that no rally beats and save_best() never replaces.
+	for stored in ["inf", "-inf", "nan", "1e30", "-1e30", "9223372036854775808.0"]:
+		_write("[progress]\nbest_rally=%s\n" % stored)
+		assert_eq(SaveGameScript.load_best(TMP), 0, "best_rally=%s is not a score" % stored)
+		assert_true(SaveGameScript.save_best(1, TMP), "and the next rally replaces it")
+		assert_eq(SaveGameScript.load_best(TMP), 1, "with a real one")
+
+	_write("[progress]\nbest_rally=1e18\n")
+	assert_eq(SaveGameScript.load_best(TMP), 1000000000000000000, "a float that fits still counts")
+
+
 func test_saving_keeps_unrelated_keys() -> void:
 	# Later settings will live in this file too; writing a score must not
 	# drop them.
