@@ -139,3 +139,22 @@ func test_a_snap_turn_is_not_a_swing() -> void:
 	origin._turn(1.0, 1.0 / PHYSICS_HZ)
 	await step(1)
 	assert_almost_eq(paddle.swing_velocity.length(), 0.0, 0.01, "a snap turn is not a swing")
+
+
+func test_one_pose_that_is_not_a_number_does_not_kill_the_swing() -> void:
+	# NaN lerps to NaN and fails every comparison, so one bad sample used to
+	# stick in swing_velocity until something called reset_swing(). Until then
+	# every hit took no swing at all: ball.gd reads maxf(NaN, 0.0) as 0.
+	for bad in [Vector2(NAN, 0.0), Vector2(0.0, INF), Vector2(-INF, NAN)]:
+		paddle.reset_swing()
+		paddle.set("_flat_aim", bad)
+		await step(1)
+		assert_true(paddle.swing_velocity.is_finite(), "a bad pose is not a swing: %s" % bad)
+		assert_true(
+			paddle.global_transform.is_finite(),
+			"a bad pose is not a place for the paddle: %s" % bad
+		)
+		paddle.set("_flat_aim", Vector2.ZERO)
+		await step(3)
+		var speed := await _nudge(0.05)
+		assert_gt(speed, 0.5, "the next real swing should register after %s" % bad)
