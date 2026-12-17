@@ -55,6 +55,13 @@ var _playback: AudioStreamPlaybackPolyphonic
 var _pending_impulse := Vector3.ZERO
 var _rally := 0
 var _serving := true
+## Whether the ball has been served or come off the paddle since it last
+## scored off the front wall. Only then is a front-wall hit a return. A ball
+## stuck against the front wall - near-vertical, with the horizontal floor
+## pushing it back into the wall every tick - used to touch it twenty times in
+## two seconds with nobody near it, and every touch raised the rally, the best
+## on disk and the speed ceiling, and held off the stall timer.
+var _returned := true
 ## Live speed ceiling for the rally in progress. Reset by serve().
 var _max_speed := base_max_speed
 
@@ -78,6 +85,7 @@ func _ready() -> void:
 func serve(from: Vector3, toward: Vector3) -> void:
 	_rally = 0
 	_serving = true
+	_returned = true
 	_max_speed = base_max_speed
 	_pending_impulse = Vector3.ZERO
 	freeze = true
@@ -157,13 +165,16 @@ func _on_body_entered(body: Node) -> void:
 	var voice := "other"
 	if body.is_in_group("paddle"):
 		voice = "paddle"
+		_returned = true
 		_apply_swing(body)
 		paddle_hit.emit(impact)
 	elif body.is_in_group("front_wall"):
 		voice = "front_wall"
-		_rally += 1
-		_max_speed = minf(_max_speed * rally_gain, absolute_max_speed)
-		wall_hit.emit(_rally)
+		if _returned:
+			_returned = false
+			_rally += 1
+			_max_speed = minf(_max_speed * rally_gain, absolute_max_speed)
+			wall_hit.emit(_rally)
 	elif body.is_in_group("floor"):
 		voice = "floor"
 
