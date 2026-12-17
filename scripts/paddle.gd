@@ -112,6 +112,14 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var target := _target_transform()
+	# A pose that is not a number is neither somewhere to put the collider nor
+	# a point to measure a swing from. One such sample used to poison the
+	# sample for good: NaN lerps to NaN, and the clamp below compares false
+	# against it, so every hit after it gave the ball no swing at all until
+	# something happened to call reset_swing(). Hold still and start over.
+	if not target.is_finite():
+		reset_swing()
+		return
 	if _sampled:
 		var raw := (target.origin - _last_origin) / delta
 		# One frame of tracking jitter used to become one launched ball: this
