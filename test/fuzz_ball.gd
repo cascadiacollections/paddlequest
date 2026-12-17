@@ -460,3 +460,55 @@ func test_a_paddle_in_the_walls_cannot_break_the_ball() -> void:
 		"pinned: %d of %d balls were pushed out of the court by the paddle" % [pinned_out, thrown]
 	)
 	assert_no_flunks("pinned")
+
+
+## A rally point is a ball coming back to the front wall off the serve or the
+## paddle, so between two paddle touches the wall pays at most once. Balls by
+## the front wall, steep and slow as often as not, are the ones that used to
+## chatter against it and pay on every touch (test_rally.gd has two).
+func test_the_wall_pays_once_per_return() -> void:
+	_bench_the_game_ball()
+	# In an array because a lambda gets its own copy of a plain local.
+	var chattered := [0]
+	for fuzz_seed in fuzz_seeds():
+		for case in fuzz_cases(2):
+			var rng := case_rng("wall_pays", fuzz_seed, case)
+			await case_start()
+			var balls: Array[RigidBody3D] = []
+			for i in SWEEP_BALLS:
+				var pos := _in_court(rng, 0.061)
+				pos.z = rng.randf_range(-6.25 + 0.061, -5.0)
+				var copy := _spawn(rng, pos, 30.0)
+				if rng.randf() < 0.6:
+					copy.linear_velocity = Vector3(
+						rng.randf_range(-2.0, 2.0),
+						rng.randf_range(-16.0, 16.0),
+						rng.randf_range(-2.0, 1.0)
+					)
+					copy.set_meta("start", "%s v=%s" % [pos, copy.linear_velocity])
+				copy.set_meta("paid", 0)
+				copy.paddle_hit.connect(func(_impact: float) -> void: copy.set_meta("paid", 0))
+				copy.wall_hit.connect(
+					func(_rally: int) -> void:
+						var paid: int = copy.get_meta("paid") + 1
+						copy.set_meta("paid", paid)
+						if paid == 2:
+							chattered[0] += 1
+							flunk(
+								"wall_pays",
+								fuzz_seed,
+								case,
+								"ball (%s) scored twice with no return" % copy.get_meta("start")
+							)
+				)
+				balls.append(copy)
+			await _run_batch(
+				balls,
+				false,
+				func() -> void: pass,
+				func(what: String) -> void: flunk("wall_pays", fuzz_seed, case, what)
+			)
+			if flunked_enough():
+				break
+	gut.p("wall_pays: %d balls scored twice without a return" % chattered[0])
+	assert_no_flunks("wall_pays")
