@@ -23,6 +23,9 @@ const BANDS: Array[Vector2] = [
 ## seeds itself from the system clock, which is what a player should get.
 @export var rng_seed := 0
 
+## The game supplies its rally state so balls out of play leave targets alone.
+var can_accept_hit: Callable
+
 var _areas: Array[Area3D] = []
 var _rng := RandomNumberGenerator.new()
 
@@ -45,6 +48,8 @@ func _ready() -> void:
 
 func _on_area_entered(body: Node3D, area: Area3D, index: int) -> void:
 	if body is not RigidBody3D or not area.monitoring:
+		return
+	if can_accept_hit.is_valid() and not can_accept_hit.call():
 		return
 
 	# Deferred: Godot refuses to change monitoring from inside the physics

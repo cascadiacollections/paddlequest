@@ -47,11 +47,14 @@ func test_a_missed_ball_off_the_front_wall_does_not_score() -> void:
 func test_a_missed_ball_through_a_target_does_not_score() -> void:
 	await miss()
 	var target: Area3D = main.get_node("Targets").get_child(0)
+	assert_true(target.monitoring, "precondition: the target is available")
 	ball.linear_velocity = Vector3.ZERO
 	ball.global_position = target.global_position
 	await step(10)
 
-	assert_eq(points(), 0, "a dead ball should not light up a target")
+	assert_eq(points(), 0, "a dead ball should not score a target bonus")
+	assert_true(target.visible, "a dead ball should not darken the target")
+	assert_true(target.monitoring, "the target should remain available for the next rally")
 
 
 func test_the_menu_holds_a_pending_serve_until_it_closes() -> void:
