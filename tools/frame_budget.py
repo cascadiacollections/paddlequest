@@ -76,9 +76,8 @@ HEADER_ALIASES = {
     "stale_frames": "stale_frame_count",
     "max_consecutive_stale_frames": "stale_frames_consecutive",
     "consecutive_stale_frames": "stale_frames_consecutive",
-    "timestamp_ms": "timestamp",
-    "timestampms": "timestamp",
-    "time_ms": "timestamp",
+    "timestampms": "timestamp_ms",
+    "time_ms": "timestamp_ms",
 }
 
 
@@ -255,6 +254,8 @@ def parse_surfaceflinger(text: str) -> SurfaceFlingerReport:
 
 def _normalize_header(header: str) -> str:
     text = header.strip().lower()
+    if re.fullmatch(r"time(?:stamp)?\s*\(\s*ms\s*\)", text):
+        return "timestamp_ms"
     text = re.sub(r"\(.*?\)", "", text)
     text = text.replace("μ", "u").replace("µ", "u")
     text = re.sub(r"[^a-z0-9]+", "_", text).strip("_")
@@ -282,8 +283,8 @@ def _mean(values: list[float]) -> float | None:
     return sum(values) / len(values)
 
 
-def _timestamp_span_s(stamps: list[float]) -> float | None:
-    """OVR timestamps are milliseconds. A step near 1 is treated as seconds."""
+def _timestamp_span_s(stamps: list[float], *, milliseconds: bool) -> float | None:
+    """Infer units from the sample interval only for unlabeled timestamps."""
     ordered = sorted(stamp for stamp in stamps if stamp is not None)
     if len(ordered) < 2:
         return None
@@ -292,7 +293,7 @@ def _timestamp_span_s(stamps: list[float]) -> float | None:
         return None
     median = sorted(deltas)[len(deltas) // 2]
     total = ordered[-1] - ordered[0]
-    if median >= 50:
+    if milliseconds or median >= 50:
         return total / 1000.0
     return total
 
@@ -310,8 +311,13 @@ def parse_ovr_csv(text: str) -> OvrReport:
     reader = csv.DictReader(io.StringIO(sample, newline=""))
     fieldnames = reader.fieldnames or []
     index: dict[str, str] = {}
+    timestamp_ms = False
     for original in fieldnames:
-        index.setdefault(_normalize_header(original), original)
+        key = _normalize_header(original)
+        if key == "timestamp_ms" and "timestamp" not in index:
+            timestamp_ms = True
+            key = "timestamp"
+        index.setdefault(key, original)
 
     wanted = {
         "display_refresh_rate": [],
@@ -378,7 +384,9 @@ def parse_ovr_csv(text: str) -> OvrReport:
         foveation_levels=tuple(
             sorted({round(value, 2) for value in wanted["foveation_level"]})
         ),
-        timestamp_span_s=_timestamp_span_s(wanted["timestamp"]),
+        timestamp_span_s=_timestamp_span_s(
+            wanted["timestamp"], milliseconds=timestamp_ms
+        ),
         note=note,
     )
 
