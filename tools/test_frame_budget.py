@@ -156,6 +156,12 @@ class SurfaceFlingerTest(unittest.TestCase):
 
 
 class OvrCsvTest(unittest.TestCase):
+    def test_explicit_milliseconds_with_short_intervals(self) -> None:
+        for header in ("timestamp_ms", "timestampms", "time_ms", "Timestamp (ms)", "Time (ms)"):
+            with self.subTest(header=header):
+                report = frame_budget.parse_ovr_csv(f"{header}\n0\n10\n20\n")
+                self.assertAlmostEqual(report.timestamp_span_s, 0.02)
+
     CSV = textwrap.dedent(
         """\
         timestamp,display_refresh_rate,average_frame_rate,stale_frame_count,stale_frames_consecutive,early_frame_count,app_gpu_time_microseconds,cpu_utilization_percentage,gpu_utilization_percentage,foveation_level
