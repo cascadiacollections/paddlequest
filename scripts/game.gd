@@ -62,6 +62,7 @@ func _ready() -> void:
 	_ball.wall_hit.connect(_on_wall_hit)
 	_ball.paddle_hit.connect(_on_paddle_hit)
 	_miss_zone.body_entered.connect(_on_miss)
+	_targets.can_accept_hit = func() -> bool: return _in_play
 	_targets.target_hit.connect(_on_target_hit)
 	_left.button_pressed.connect(_on_button)
 	_right.button_pressed.connect(_on_button)

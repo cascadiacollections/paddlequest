@@ -12,6 +12,7 @@ var targets: Node3D
 
 func before_each() -> void:
 	await build_scene()
+	game._serve()
 	targets = main.get_node("Targets")
 
 
