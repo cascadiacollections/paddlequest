@@ -296,6 +296,9 @@ var _pending_url := ""
 var _touch_down_msec := 0
 var _touch_origin_px := Vector2.ZERO
 var _past_slop := false
+## Bumped on every gesture start or end so a delayed tap() release cannot fire
+## into a newer gesture or after a cancel/release.
+var _touch_token := 0
 ## Whether the WebView is showing EMBED_TEMPLATE, i.e. whether xrCursor exists.
 var _serving_embed := false
 var _cursor_wanted := CURSOR_HIDDEN
@@ -552,6 +555,7 @@ func send_touch(action: int, uv: Vector2) -> bool:
 			# Android reads the difference as the gesture's duration, which is
 			# how a page tells a tap from a long press and how it derives
 			# fling velocity.
+			_touch_token += 1
 			_touch_down_msec = now
 			_touch_origin_px = point
 			_past_slop = false
@@ -562,9 +566,12 @@ func send_touch(action: int, uv: Vector2) -> bool:
 					return false
 				_past_slop = true
 		ACTION_UP:
+			_touch_token += 1
 			if not _past_slop:
 				# A tap releases where it pressed, however much the hand moved.
 				point = _touch_origin_px
+		ACTION_CANCEL:
+			_touch_token += 1
 
 	_run_on_ui_thread(_dispatch_touch.bind(action, point, _touch_down_msec, now))
 	return true
@@ -577,10 +584,15 @@ func send_touch(action: int, uv: Vector2) -> bool:
 ## gesture detectors are entitled to discard it - which looks exactly like
 ## input not working at all.
 func tap(uv: Vector2) -> bool:
+	if not is_inside_tree():
+		return false
 	if not send_touch(ACTION_DOWN, uv):
 		return false
-	get_tree().create_timer(tap_hold_msec / 1000.0).timeout.connect(
-		func() -> void: send_touch(ACTION_UP, uv)
+	var token := _touch_token
+	get_tree().create_timer(maxf(tap_hold_msec, 0.0) / 1000.0).timeout.connect(
+		func() -> void:
+			if _touch_token == token:
+				send_touch(ACTION_UP, uv)
 	)
 	return true
 
@@ -805,6 +817,7 @@ func _report_java_exception(doing: String) -> void:
 
 
 func _exit_tree() -> void:
+	_touch_token += 1
 	if _presentation == null and _virtual_display == null:
 		return
 

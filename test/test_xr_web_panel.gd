@@ -206,3 +206,60 @@ func test_embed_html_escapes_attribute_characters() -> void:
 	assert_false(html.contains('"><script>'), "must not break out of iframe src")
 	assert_string_contains(html, "a=1&amp;b=2")
 	assert_string_contains(html, "&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;")
+
+
+class _RecordingPanel:
+	extends XRWebPanel
+
+	var actions: Array[Array] = []
+
+	func _run_on_ui_thread(_work: Callable) -> void:
+		pass
+
+	func send_touch(action: int, uv: Vector2) -> bool:
+		var sent := super.send_touch(action, uv)
+		if sent:
+			actions.append([action, uv])
+		return sent
+
+
+func test_tap_outside_tree_returns_false_without_sending_down() -> void:
+	var detached := _RecordingPanel.new()
+	detached._web_view = RefCounted.new()
+	var accepted := detached.tap(Vector2(0.5, 0.5))
+	assert_false(accepted, "tap outside the scene tree cannot schedule ACTION_UP")
+	assert_eq(detached.actions, [], "and must not send an unmatched ACTION_DOWN")
+	detached.free()
+
+
+func test_tap_sends_down_then_up_unless_superseded() -> void:
+	var live := _RecordingPanel.new()
+	live.tap_hold_msec = 20.0
+	live._web_view = RefCounted.new()
+	add_child_autofree(live)
+
+	var point := Vector2(0.5, 0.5)
+	assert_true(live.tap(point), "tap inside tree succeeds")
+	assert_eq(live.actions, [[XRWebPanel.ACTION_DOWN, point]], "ACTION_DOWN sent immediately")
+	await get_tree().create_timer(0.05).timeout
+	assert_eq(
+		live.actions,
+		[[XRWebPanel.ACTION_DOWN, point], [XRWebPanel.ACTION_UP, point]],
+		"ACTION_UP follows after tap_hold_msec"
+	)
+
+	live.actions.clear()
+	var first := Vector2(0.25, 0.5)
+	var second := Vector2(0.75, 0.5)
+	assert_true(live.tap(first), "first tap starts with ACTION_DOWN")
+	assert_true(
+		live.send_touch(XRWebPanel.ACTION_DOWN, second),
+		"a newer gesture starts before the first tap finishes"
+	)
+	await get_tree().create_timer(0.05).timeout
+
+	assert_eq(
+		live.actions,
+		[[XRWebPanel.ACTION_DOWN, first], [XRWebPanel.ACTION_DOWN, second]],
+		"the first tap's stale timer must not send ACTION_UP during the newer gesture"
+	)
