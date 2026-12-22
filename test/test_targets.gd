@@ -81,6 +81,21 @@ func test_a_dark_panel_cannot_be_struck_again() -> void:
 	assert_eq(hits.size(), 1, "a dark panel should not score a second time")
 
 
+func test_two_hits_in_the_same_tick_only_score_once() -> void:
+	# set_deferred("monitoring", false) does not take effect until the end of
+	# the frame, so a second body_entered in the same physics tick must still
+	# see the panel as already hit.
+	var panel := _panels()[0]
+	var hits := []
+	targets.target_hit.connect(func(bonus: int): hits.append(bonus))
+
+	panel.body_entered.emit(ball)
+	panel.body_entered.emit(ball)
+	await step(2)
+
+	assert_eq(hits, [targets.bonus], "same-tick duplicate hit must not double-score")
+
+
 func test_only_a_rigid_body_counts() -> void:
 	var panel := _panels()[0]
 	var hits := []

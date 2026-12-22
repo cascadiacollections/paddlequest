@@ -47,7 +47,7 @@ func _ready() -> void:
 
 
 func _on_area_entered(body: Node3D, area: Area3D, index: int) -> void:
-	if body is not RigidBody3D or not area.monitoring:
+	if body is not RigidBody3D or not area.monitoring or not area.visible:
 		return
 	if can_accept_hit.is_valid() and not can_accept_hit.call():
 		return
