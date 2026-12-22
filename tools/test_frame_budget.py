@@ -181,6 +181,20 @@ class OvrCsvTest(unittest.TestCase):
                 report = frame_budget.parse_ovr_csv(f"{header}\n0\n10\n20\n")
                 self.assertAlmostEqual(report.timestamp_span_s, 0.02)
 
+    def test_duplicate_headers_use_the_first_column(self) -> None:
+        for duplicate in ("timestamp_ms", "Time (ms)"):
+            with self.subTest(duplicate=duplicate):
+                report = frame_budget.parse_ovr_csv(
+                    f"timestamp_ms,{duplicate},average_frame_rate\n"
+                    "0,0,90\n"
+                    "\n"
+                    "10,500\n"
+                    "20\n"
+                )
+                self.assertAlmostEqual(report.timestamp_span_s, 0.02)
+                self.assertEqual(report.average_fps, 90.0)
+                self.assertEqual(report.rows, 3)
+
     def test_explicit_seconds_with_long_intervals(self) -> None:
         for header in ("timestamp_s", "time_s", "Timestamp (s)", "Time (s)"):
             with self.subTest(header=header):

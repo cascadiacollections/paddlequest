@@ -302,22 +302,24 @@ def parse_ovr_csv(text: str) -> OvrReport:
     """Read an OVR Metrics Tool CSV.
 
     Unknown headers are left unused rather than mapped to a nearby column.
+    If multiple columns map to the same metric, the first wins.
     App GPU time is converted from microseconds to milliseconds. There is no
     app CPU time column to convert.
     """
     sample = text.lstrip("\ufeff")
     # newline="" is what the csv module asks for: it finds the row ends
     # itself, and without it a carriage return on its own is an error.
-    reader = csv.DictReader(io.StringIO(sample, newline=""))
-    fieldnames = reader.fieldnames or []
-    index: dict[str, str] = {}
+    reader = csv.reader(io.StringIO(sample, newline=""))
+    fieldnames = next(reader, [])
+    index: dict[str, int] = {}
     timestamp_unit = None
-    for original in fieldnames:
+    for column, original in enumerate(fieldnames):
         key = _normalize_header(original)
-        if key in {"timestamp_ms", "timestamp_s"} and "timestamp" not in index:
-            timestamp_unit = key.removeprefix("timestamp_")
+        if key in {"timestamp_ms", "timestamp_s"}:
+            if "timestamp" not in index:
+                timestamp_unit = key.removeprefix("timestamp_")
             key = "timestamp"
-        index.setdefault(key, original)
+        index.setdefault(key, column)
 
     wanted = {
         "display_refresh_rate": [],
@@ -333,12 +335,14 @@ def parse_ovr_csv(text: str) -> OvrReport:
     }
     rows = 0
     for row in reader:
+        if not row:
+            continue
         rows += 1
         for key, bucket in wanted.items():
-            header = index.get(key)
-            if header is None:
+            column = index.get(key)
+            if column is None or column >= len(row):
                 continue
-            value = _float_cell(row.get(header))
+            value = _float_cell(row[column])
             if value is not None:
                 bucket.append(value)
 
