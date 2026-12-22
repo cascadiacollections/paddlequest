@@ -157,10 +157,22 @@ class SurfaceFlingerTest(unittest.TestCase):
 
 class OvrCsvTest(unittest.TestCase):
     def test_explicit_milliseconds_with_short_intervals(self) -> None:
-        for header in ("timestamp_ms", "timestampms", "time_ms", "Timestamp (ms)", "Time (ms)"):
+        for header in (
+            "timestamp_ms",
+            "timestampms",
+            "time_ms",
+            "Timestamp (ms)",
+            "Time (ms)",
+        ):
             with self.subTest(header=header):
                 report = frame_budget.parse_ovr_csv(f"{header}\n0\n10\n20\n")
                 self.assertAlmostEqual(report.timestamp_span_s, 0.02)
+
+    def test_explicit_seconds_with_long_intervals(self) -> None:
+        for header in ("timestamp_s", "time_s", "Timestamp (s)", "Time (s)"):
+            with self.subTest(header=header):
+                report = frame_budget.parse_ovr_csv(f"{header}\n0\n60\n120\n")
+                self.assertEqual(report.timestamp_span_s, 120.0)
 
     CSV = textwrap.dedent(
         """\

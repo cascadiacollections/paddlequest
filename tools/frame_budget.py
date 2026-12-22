@@ -78,6 +78,7 @@ HEADER_ALIASES = {
     "consecutive_stale_frames": "stale_frames_consecutive",
     "timestampms": "timestamp_ms",
     "time_ms": "timestamp_ms",
+    "time_s": "timestamp_s",
 }
 
 
@@ -254,8 +255,9 @@ def parse_surfaceflinger(text: str) -> SurfaceFlingerReport:
 
 def _normalize_header(header: str) -> str:
     text = header.strip().lower()
-    if re.fullmatch(r"time(?:stamp)?\s*\(\s*ms\s*\)", text):
-        return "timestamp_ms"
+    timestamp = re.fullmatch(r"time(?:stamp)?\s*\(\s*(ms|s)\s*\)", text)
+    if timestamp:
+        return f"timestamp_{timestamp[1]}"
     text = re.sub(r"\(.*?\)", "", text)
     text = text.replace("μ", "u").replace("µ", "u")
     text = re.sub(r"[^a-z0-9]+", "_", text).strip("_")
@@ -283,19 +285,16 @@ def _mean(values: list[float]) -> float | None:
     return sum(values) / len(values)
 
 
-def _timestamp_span_s(stamps: list[float], *, milliseconds: bool) -> float | None:
+def _timestamp_span_s(stamps: list[float], *, unit: str | None) -> float | None:
     """Infer units from the sample interval only for unlabeled timestamps."""
-    ordered = sorted(stamp for stamp in stamps if stamp is not None)
-    if len(ordered) < 2:
+    ordered = sorted(stamps)
+    if len(ordered) < 2 or ordered[0] == ordered[-1]:
         return None
-    deltas = [b - a for a, b in zip(ordered, ordered[1:]) if b > a]
-    if not deltas:
-        return None
-    median = sorted(deltas)[len(deltas) // 2]
     total = ordered[-1] - ordered[0]
-    if milliseconds or median >= 50:
-        return total / 1000.0
-    return total
+    if unit is None:
+        deltas = sorted(b - a for a, b in zip(ordered, ordered[1:]) if b > a)
+        unit = "ms" if deltas[len(deltas) // 2] >= 50 else "s"
+    return total / 1000.0 if unit == "ms" else total
 
 
 def parse_ovr_csv(text: str) -> OvrReport:
@@ -311,11 +310,11 @@ def parse_ovr_csv(text: str) -> OvrReport:
     reader = csv.DictReader(io.StringIO(sample, newline=""))
     fieldnames = reader.fieldnames or []
     index: dict[str, str] = {}
-    timestamp_ms = False
+    timestamp_unit = None
     for original in fieldnames:
         key = _normalize_header(original)
-        if key == "timestamp_ms" and "timestamp" not in index:
-            timestamp_ms = True
+        if key in {"timestamp_ms", "timestamp_s"} and "timestamp" not in index:
+            timestamp_unit = key.removeprefix("timestamp_")
             key = "timestamp"
         index.setdefault(key, original)
 
@@ -384,9 +383,7 @@ def parse_ovr_csv(text: str) -> OvrReport:
         foveation_levels=tuple(
             sorted({round(value, 2) for value in wanted["foveation_level"]})
         ),
-        timestamp_span_s=_timestamp_span_s(
-            wanted["timestamp"], milliseconds=timestamp_ms
-        ),
+        timestamp_span_s=_timestamp_span_s(wanted["timestamp"], unit=timestamp_unit),
         note=note,
     )
 
