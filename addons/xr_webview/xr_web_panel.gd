@@ -541,12 +541,15 @@ func _evaluate(bridge, script: String) -> void:
 ## the panel mid-drag, so the page does not sit waiting for an UP that has
 ## already gone somewhere else.
 func send_touch(action: int, uv: Vector2) -> bool:
-	if not uv_is_on_panel(uv):
-		return false
 	if _web_view == null:
 		return false
+	var on_panel := uv_is_on_panel(uv)
+	if not on_panel and action != ACTION_CANCEL:
+		return false
 
-	var point := XRWebPanel.uv_to_surface_px(uv, android_surface_size)
+	var point := (
+		XRWebPanel.uv_to_surface_px(uv, android_surface_size) if on_panel else _touch_origin_px
+	)
 	var now := _uptime_msec()
 
 	match action:

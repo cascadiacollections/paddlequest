@@ -212,9 +212,10 @@ class _RecordingPanel:
 	extends XRWebPanel
 
 	var actions: Array[Array] = []
+	var dispatched: Array[Array] = []
 
-	func _run_on_ui_thread(_work: Callable) -> void:
-		pass
+	func _run_on_ui_thread(work: Callable) -> void:
+		dispatched.append(work.get_bound_arguments())
 
 	func send_touch(action: int, uv: Vector2) -> bool:
 		var sent := super.send_touch(action, uv)
@@ -235,6 +236,7 @@ func test_tap_outside_tree_returns_false_without_sending_down() -> void:
 func test_tap_sends_down_then_up_unless_superseded() -> void:
 	var live := _RecordingPanel.new()
 	live.tap_hold_msec = 20.0
+	live.android_surface_size = Vector2i(1280, 720)
 	live._web_view = RefCounted.new()
 	add_child_autofree(live)
 
@@ -262,4 +264,26 @@ func test_tap_sends_down_then_up_unless_superseded() -> void:
 		live.actions,
 		[[XRWebPanel.ACTION_DOWN, first], [XRWebPanel.ACTION_DOWN, second]],
 		"the first tap's stale timer must not send ACTION_UP during the newer gesture"
+	)
+
+	live.actions.clear()
+	live.dispatched.clear()
+	var off_panel := Vector2(1.2, 0.5)
+	assert_true(live.tap(first), "tap starts with ACTION_DOWN before ray leaves panel")
+	assert_true(
+		live.send_touch(XRWebPanel.ACTION_CANCEL, off_panel),
+		"ACTION_CANCEL must dispatch when the ray leaves the panel mid-gesture"
+	)
+	await get_tree().create_timer(0.05).timeout
+
+	assert_eq(
+		live.actions,
+		[[XRWebPanel.ACTION_DOWN, first], [XRWebPanel.ACTION_CANCEL, off_panel]],
+		"off-panel ACTION_CANCEL must prevent the pending tap ACTION_UP"
+	)
+	assert_eq(live.dispatched.size(), 2, "both DOWN and CANCEL reached the UI thread")
+	assert_eq(
+		live.dispatched[1][1],
+		XRWebPanel.uv_to_surface_px(first, live.android_surface_size),
+		"off-panel CANCEL falls back to the valid gesture origin in surface pixels"
 	)
