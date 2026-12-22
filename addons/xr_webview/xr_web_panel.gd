@@ -735,6 +735,12 @@ func _apply_settings() -> void:
 	_report_java_exception("applying settings")
 
 
+## Render EMBED_TEMPLATE for url with HTML-attribute escaping, so "&", quotes
+## and angle brackets in a URL stay inside the iframe's src attribute.
+static func embed_html(url: String) -> String:
+	return EMBED_TEMPLATE % url.xml_escape(true)
+
+
 func _load_pending() -> void:
 	if _web_view == null or _pending_url.is_empty():
 		return
@@ -742,7 +748,7 @@ func _load_pending() -> void:
 	if use_iframe_embed:
 		var bridge = JavaClassWrapper.wrap(BRIDGE_CLASS)
 		if bridge != null:
-			var html := EMBED_TEMPLATE % _pending_url
+			var html := XRWebPanel.embed_html(_pending_url)
 			bridge.loadEmbed(_web_view, embed_base_url, html)
 			_report_java_exception("loading the embed document")
 			_serving_embed = true
