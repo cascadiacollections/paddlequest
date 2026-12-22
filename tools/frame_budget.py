@@ -227,8 +227,9 @@ def parse_surfaceflinger(text: str) -> SurfaceFlingerReport:
     if not periods:
         note = "no refresh period in the dump"
     else:
-        base = periods[0]
-        if any(abs(period - base) / base >= 0.005 for period in periods):
+        # Compare the full range, not the first poll, against the 0.5% tolerance.
+        shortest = min(periods)
+        if (max(periods) - shortest) / shortest >= 0.005:
             listed = " ".join(str(period) for period in sorted(set(periods)))
             note = "refresh period changed during the capture: " + listed
         else:

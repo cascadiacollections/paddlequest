@@ -134,6 +134,19 @@ class SurfaceFlingerTest(unittest.TestCase):
         self.assertIn("refresh period changed", report.note or "")
         self.assertIsNotNone(report.average_frame_time_ms)
 
+    def test_refresh_period_change_does_not_depend_on_poll_order(self) -> None:
+        period = 10_000_000
+        presents = _presents(period, 4)
+        short = _dump(9_960_000, presents)
+        middle = _dump(period, presents)
+        long = _dump(10_040_000, presents)
+        for capture in (middle + short + long, short + middle + long):
+            with self.subTest(first_period=capture.splitlines()[0]):
+                report = frame_budget.parse_surfaceflinger(capture)
+                self.assertIsNone(report.refresh_hz)
+                self.assertIsNone(report.dropped_frames)
+                self.assertIn("refresh period changed", report.note or "")
+
     def test_layer_names_are_quoted_for_the_device_shell(self) -> None:
         remote = frame_budget.latency_command("SurfaceView[pkg]#0").remote
         self.assertEqual(
