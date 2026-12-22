@@ -193,6 +193,49 @@ class SurfaceFlingerTest(unittest.TestCase):
             self.assertIn("ovr.note=no csv", summary)
             self.assertIn("timed out", (out / "ovr-pull.txt").read_text())
 
+    def test_pull_timeout_removes_partial_ovr_csv(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "surfaceflinger-latency.txt").write_text("")
+            (out / "surfaceflinger-layer.txt").write_text("synthetic-layer\n")
+            csv_path = out / "ovr-metrics.csv"
+
+            def fake_pull(args: list[str], timeout: float):
+                csv_path.write_text("average_frame_rate\n90\n")
+                raise subprocess.TimeoutExpired(["adb", *args], timeout)
+
+            with (
+                mock.patch.object(
+                    frame_budget,
+                    "_newest_csv",
+                    return_value=("/sdcard/a.csv", "found"),
+                ),
+                mock.patch.object(frame_budget, "_run", side_effect=fake_pull),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                rc = frame_budget._pull_and_summarize(out)
+            self.assertEqual(rc, 1)
+            self.assertFalse(csv_path.exists())
+            summary = (out / "summary.txt").read_text()
+            self.assertIn("ovr.note=no csv", summary)
+            self.assertIn("adb pull timed out", (out / "ovr-pull.txt").read_text())
+
+    def test_newest_csv_ignores_nonzero_stat_output(self) -> None:
+        listing = subprocess.CompletedProcess(
+            ["adb"], 0, "/sdcard/older.csv\n/sdcard/broken.csv\n", ""
+        )
+
+        def fake_shell(command: frame_budget.AdbCommand, timeout: float = 20):
+            if command.remote.startswith("find "):
+                return listing
+            if "older.csv" in command.remote:
+                return subprocess.CompletedProcess(["adb"], 0, "100\n", "")
+            return subprocess.CompletedProcess(["adb"], 1, "999999 error\n", "")
+
+        with mock.patch.object(frame_budget, "_run_shell", side_effect=fake_shell):
+            newest, _note = frame_budget._newest_csv()
+        self.assertEqual(newest, "/sdcard/older.csv")
+
     def test_layer_names_are_quoted_for_the_device_shell(self) -> None:
         remote = frame_budget.latency_command("SurfaceView[pkg]#0").remote
         self.assertEqual(

@@ -686,6 +686,8 @@ def _newest_csv() -> tuple[str | None, str]:
             continue
         notes.append(stamped.stdout)
         notes.append(stamped.stderr)
+        if stamped.returncode != 0:
+            continue
         try:
             mtime = int(stamped.stdout.strip().split()[0])
         except (ValueError, IndexError):
@@ -829,17 +831,18 @@ def capture(seconds: float) -> int:
 def _pull_and_summarize(out: Path) -> int:
     remote, note = _newest_csv()
     pull_note = note
+    csv_path = out / "ovr-metrics.csv"
     if remote:
         try:
-            pulled = _run(["pull", remote, str(out / "ovr-metrics.csv")], timeout=60)
+            pulled = _run(["pull", remote, str(csv_path)], timeout=60)
         except subprocess.TimeoutExpired:
             pull_note += "\nadb pull timed out\n"
+            if csv_path.exists():
+                csv_path.unlink()
         else:
             pull_note += f"\n$ adb pull {remote}\n{pulled.stdout}{pulled.stderr}\nexit={pulled.returncode}\n"
-            if pulled.returncode != 0:
-                csv_path = out / "ovr-metrics.csv"
-                if csv_path.exists():
-                    csv_path.unlink()
+            if pulled.returncode != 0 and csv_path.exists():
+                csv_path.unlink()
     else:
         pull_note += (
             "\nNo OVR Metrics CSV. Install OVR Metrics Tool before launching the game, "
