@@ -207,7 +207,7 @@ def parse_surfaceflinger(text: str) -> SurfaceFlingerReport:
             continue
         numbers = [int(part) for part in parts]
         if len(numbers) == 1:
-            if numbers[0] > 0:
+            if 0 < numbers[0] < INT64_MAX:
                 periods.append(numbers[0])
             continue
         if len(numbers) != 3:
@@ -230,7 +230,7 @@ def parse_surfaceflinger(text: str) -> SurfaceFlingerReport:
     else:
         # Compare the full range, not the first poll, against the 0.5% tolerance.
         shortest = min(periods)
-        if (max(periods) - shortest) / shortest >= 0.005:
+        if (max(periods) - shortest) * 200 >= shortest:
             listed = " ".join(str(period) for period in sorted(set(periods)))
             note = "refresh period changed during the capture: " + listed
         else:
@@ -671,9 +671,12 @@ def _run_shell(
 
 
 def _newest_csv() -> tuple[str | None, str]:
-    listing = _run_shell(
-        AdbCommand(f"find {shlex.quote(OVR_CSV_DIR)} -name '*.csv' -type f")
-    )
+    try:
+        listing = _run_shell(
+            AdbCommand(f"find {shlex.quote(OVR_CSV_DIR)} -name '*.csv' -type f")
+        )
+    except subprocess.TimeoutExpired:
+        return None, "find timed out"
     detail = (listing.stdout or "") + (listing.stderr or "")
     if listing.returncode != 0:
         return None, detail or "find failed"
@@ -688,7 +691,11 @@ def _newest_csv() -> tuple[str | None, str]:
     newest_mtime = -1
     notes = [detail]
     for remote in paths:
-        stamped = _run_shell(AdbCommand("stat -c %Y " + shlex.quote(remote)))
+        try:
+            stamped = _run_shell(AdbCommand("stat -c %Y " + shlex.quote(remote)))
+        except subprocess.TimeoutExpired:
+            notes.append(f"stat timed out for {remote}")
+            continue
         notes.append(stamped.stdout)
         notes.append(stamped.stderr)
         try:
