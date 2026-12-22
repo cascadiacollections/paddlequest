@@ -210,6 +210,46 @@ class ReleaseChannelTest(unittest.TestCase):
             self.assertNotIn(banned, workflow)
         self.assertIn("RELEASE_CHANNEL_PUBLISH", workflow)
 
+    def test_steam_vdf_escapes_quotes_backslashes_and_newlines_in_version_name(
+        self,
+    ) -> None:
+        name = 'v1.0" }\n"Injected" "\\bad"'
+        vdf = release_channel.steam_vdf(name)
+        desc_lines = [line for line in vdf.splitlines() if '"Desc"' in line]
+        self.assertEqual(
+            desc_lines,
+            ['\t"Desc" "Paddle Quest v1.0\\" }\\n\\"Injected\\" \\"\\\\bad\\""'],
+        )
+        self.assertNotIn('\n"Injected"', vdf)
+
+    def test_cli_rejects_non_positive_version_code_without_writing_plan(self) -> None:
+        for bad_code in ("0", "-1", "-42"):
+            with self.subTest(version_code=bad_code):
+                root = _root()
+                plan_path = root / "build" / "release-channel-plan.json"
+                env = {"PATH": os.environ["PATH"]}
+                completed = subprocess.run(
+                    [
+                        sys.executable,
+                        str(ROOT / "tools" / "release_channel.py"),
+                        "--root",
+                        str(root),
+                        "--plan",
+                        str(plan_path),
+                        "--version-code",
+                        bad_code,
+                        "--version-name",
+                        "v1-test",
+                    ],
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                )
+                self.assertNotEqual(completed.returncode, 0)
+                self.assertIn("positive integer", completed.stderr)
+                self.assertFalse(plan_path.exists())
+
     def test_the_doc_names_every_secret_and_the_age_group(self) -> None:
         doc = (ROOT / "docs" / "release-channel.md").read_text()
         for name in release_channel.SECRET_ENV:
