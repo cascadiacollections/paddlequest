@@ -4,6 +4,8 @@ The fixtures below are synthetic dumps. They check the arithmetic. They are
 not a Quest or Steam Frame measurement, and nothing here writes the README.
 """
 
+import contextlib
+import io
 import math
 import subprocess
 import sys
@@ -148,6 +150,48 @@ class SurfaceFlingerTest(unittest.TestCase):
                 self.assertIsNone(report.refresh_hz)
                 self.assertIsNone(report.dropped_frames)
                 self.assertIn("refresh period changed", report.note or "")
+
+    def test_out_of_range_refresh_period_lines_are_skipped_without_overflow(
+        self,
+    ) -> None:
+        huge = "9" * 400
+        text = (
+            _dump(PERIOD_90, _presents(PERIOD_90, 3))
+            + f"{frame_budget.INT64_MAX}\n"
+            + f"{huge}\n"
+        )
+        report = frame_budget.parse_surfaceflinger(text)
+        self.assertEqual(report.samples, 1)
+        self.assertEqual(report.frames, 3)
+        self.assertAlmostEqual(report.refresh_hz, 90.0, places=2)
+        self.assertEqual(report.dropped_frames, 0)
+
+        only_huge = frame_budget.parse_surfaceflinger(f"{huge}\n")
+        self.assertEqual(only_huge.samples, 0)
+        self.assertIsNone(only_huge.refresh_hz)
+        self.assertEqual(only_huge.note, "no refresh period in the dump")
+
+    def test_newest_csv_timeout_preserves_surfaceflinger_summary(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "surfaceflinger-latency.txt").write_text(
+                _dump(PERIOD_90, _presents(PERIOD_90, 4))
+            )
+            (out / "surfaceflinger-layer.txt").write_text("synthetic-layer\n")
+            with (
+                mock.patch.object(
+                    frame_budget,
+                    "_run_shell",
+                    side_effect=subprocess.TimeoutExpired(["adb", "shell", "find"], 20),
+                ),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                rc = frame_budget._pull_and_summarize(out)
+            self.assertEqual(rc, 0)
+            summary = (out / "summary.txt").read_text()
+            self.assertIn("surfaceflinger.frames=4", summary)
+            self.assertIn("ovr.note=no csv", summary)
+            self.assertIn("timed out", (out / "ovr-pull.txt").read_text())
 
     def test_layer_names_are_quoted_for_the_device_shell(self) -> None:
         remote = frame_budget.latency_command("SurfaceView[pkg]#0").remote
