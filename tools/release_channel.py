@@ -134,11 +134,12 @@ def horizon_command(version_name: str) -> list:
 
 
 def steam_vdf(version_name: str) -> str:
+    desc = stamp_version.quoted(f"Paddle Quest {version_name}")
     return (
         '"AppBuild"\n'
         "{\n"
         '\t"AppID" "$STEAM_APP_ID"\n'
-        f'\t"Desc" "Paddle Quest {version_name}"\n'
+        f'\t"Desc" {desc}\n'
         '\t"ContentRoot" "build"\n'
         '\t"BuildOutput" "build/steam/output"\n'
         '\t"Depots"\n'
@@ -261,6 +262,9 @@ def main(argv: list | None = None) -> int:
         if args.version_code is not None
         else stamp_version.default_code()
     )
+    if code < 1:
+        print(f"version code must be a positive integer, got {code}", file=sys.stderr)
+        return 2
     name = (
         args.version_name
         if args.version_name is not None
