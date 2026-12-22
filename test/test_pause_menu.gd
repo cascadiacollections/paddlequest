@@ -173,3 +173,37 @@ func test_the_panel_lands_in_front_of_the_player() -> void:
 	var forward := -camera.global_transform.basis.z
 	forward.y = 0.0
 	assert_gt(to_menu.normalized().dot(forward.normalized()), 0.9, "and in front, not behind")
+
+
+func test_repeated_open_or_close_does_not_reemit_or_clobber_rally_state() -> void:
+	await step(10)
+	var before := ball.linear_velocity
+	assert_gt(before.length(), 1.0, "precondition: the ball is moving")
+
+	var opens := [0]
+	var closes := [0]
+	menu.opened.connect(func() -> void: opens[0] += 1)
+	menu.closed.connect(func() -> void: closes[0] += 1)
+
+	# Calling close() while already closed must not overwrite the live rally.
+	menu.close()
+	assert_eq(closes[0], 0, "close() while closed must not emit closed")
+	assert_true(game._in_play, "close() while closed must leave the rally in play")
+
+	# Calling open() twice must not overwrite _was_in_play or _held_velocity
+	# with the frozen ball's zero velocity.
+	menu.open()
+	await step(2)
+	menu.open()
+	assert_eq(opens[0], 1, "open() while open must not emit opened again")
+
+	menu.close()
+	await step(1)
+	assert_eq(closes[0], 1, "closing emits once")
+	assert_true(game._in_play, "closing after a repeated open must restore _in_play")
+	assert_almost_eq(
+		ball.linear_velocity.length(),
+		before.length(),
+		0.5,
+		"closing after a repeated open must preserve the ball's velocity"
+	)
