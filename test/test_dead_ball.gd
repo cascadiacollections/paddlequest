@@ -69,3 +69,19 @@ func test_the_menu_holds_a_pending_serve_until_it_closes() -> void:
 	await await_serve()
 	assert_false(ball.freeze, "closing the menu should serve")
 	assert_true(game._in_play, "the served ball should be in play")
+
+
+func test_pausing_and_resuming_during_a_miss_preserves_the_miss_label() -> void:
+	var menu: Node3D = main.get_node("PauseMenu")
+	await miss()
+
+	menu.open()
+	await step(2)
+	menu.close()
+	await step(2)
+
+	assert_false(game._in_play, "the dead ball is still waiting for the queued serve")
+	assert_string_contains(
+		label_text(), "Miss", "closing the menu before the re-serve must not replace the miss label"
+	)
+	assert_eq(rally(), -1, "closing the menu during a dead ball must not display rally 0")
