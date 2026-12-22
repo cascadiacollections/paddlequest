@@ -730,7 +730,11 @@ def capture(seconds: float) -> int:
         print("Commands: docs/frame-budget.md", file=sys.stderr)
         return 2
 
-    running = _run_shell(PIDOF)
+    try:
+        running = _run_shell(PIDOF)
+    except subprocess.TimeoutExpired:
+        print("adb shell pidof timed out", file=sys.stderr)
+        return 2
     if running.returncode != 0 or not running.stdout.strip():
         print("Paddle Quest is not running on the device.", file=sys.stderr)
         print(
@@ -776,9 +780,14 @@ def capture(seconds: float) -> int:
         + "\n"
     )
 
-    listed = _run_shell(LAYER_LIST)
-    (out / "surfaceflinger-layers.txt").write_text(listed.stdout + listed.stderr)
-    layer = select_layer(listed.stdout)
+    try:
+        listed = _run_shell(LAYER_LIST)
+    except subprocess.TimeoutExpired:
+        (out / "surfaceflinger-layers.txt").write_text("TIMEOUT\n")
+        layer = None
+    else:
+        (out / "surfaceflinger-layers.txt").write_text(listed.stdout + listed.stderr)
+        layer = select_layer(listed.stdout)
     (out / "surfaceflinger-layer.txt").write_text((layer or "not-found") + "\n")
     if layer:
         print(f"surfaceflinger layer: {layer}")
@@ -787,7 +796,10 @@ def capture(seconds: float) -> int:
             "package was not in `dumpsys SurfaceFlinger --list`; dumping without a layer name"
         )
 
-    _run_shell(LATENCY_CLEAR)
+    try:
+        _run_shell(LATENCY_CLEAR)
+    except subprocess.TimeoutExpired:
+        print("dumpsys SurfaceFlinger --latency-clear timed out; continuing")
     chunks: list[str] = []
     started = time.monotonic()
     next_report = started
