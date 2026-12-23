@@ -4,12 +4,14 @@ The fixtures below are synthetic dumps. They check the arithmetic. They are
 not a Quest or Steam Frame measurement, and nothing here writes the README.
 """
 
+import math
 import subprocess
 import sys
 import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -419,6 +421,13 @@ class CaptureContractTest(unittest.TestCase):
     def test_capture_rejects_a_window_outside_the_rally_range(self) -> None:
         self.assertEqual(frame_budget.capture(0), 2)
         self.assertEqual(frame_budget.capture(frame_budget.MAX_SECONDS + 1), 2)
+
+    def test_capture_rejects_non_finite_window_without_calling_adb(self) -> None:
+        with mock.patch.object(frame_budget, "_run") as run_adb:
+            for seconds in (math.nan, math.inf, -math.inf, -1.0):
+                with self.subTest(seconds=seconds):
+                    self.assertEqual(frame_budget.capture(seconds), 2)
+        run_adb.assert_not_called()
 
     def test_justfile_exposes_the_recipe(self) -> None:
         text = (ROOT / "justfile").read_text()

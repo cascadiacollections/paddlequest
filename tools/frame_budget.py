@@ -694,7 +694,7 @@ def _newest_csv() -> tuple[str | None, str]:
 
 
 def capture(seconds: float) -> int:
-    if seconds <= 0 or seconds > MAX_SECONDS:
+    if not math.isfinite(seconds) or seconds <= 0 or seconds > MAX_SECONDS:
         print(
             f"seconds must be greater than 0 and at most {MAX_SECONDS:g}",
             file=sys.stderr,
