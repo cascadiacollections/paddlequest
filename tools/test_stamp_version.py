@@ -1,6 +1,9 @@
 """The version stamp rewrites two fields and leaves the rest of the preset alone."""
 
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -71,6 +74,15 @@ class StampTest(unittest.TestCase):
         self.assertEqual(_name_line(stamped), 'version/name="say \\"hi\\"\\nthere"')
         self.assertEqual(len(stamped.split("\n")), len(PRESETS.split("\n")))
         self.assertIn('package/name="Paddle Quest"', stamped)
+
+    def test_cli_uses_project_git_version_from_another_directory(self) -> None:
+        env = os.environ.copy()
+        env.pop("GITHUB_RUN_NUMBER", None)
+        command = [sys.executable, str(ROOT / "tools" / "stamp_version.py"), "--check"]
+        expected = subprocess.check_output(command, cwd=ROOT, env=env, text=True)
+        with tempfile.TemporaryDirectory() as other_dir:
+            actual = subprocess.check_output(command, cwd=other_dir, env=env, text=True)
+        self.assertEqual(actual, expected)
 
     def test_lint_and_ci_run_this_file(self) -> None:
         for path in (ROOT / "justfile", ROOT / ".github" / "workflows" / "build.yml"):
