@@ -23,15 +23,17 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
-PRESETS = os.path.join(os.path.dirname(os.path.dirname(__file__)), "export_presets.cfg")
+ROOT = Path(__file__).resolve().parent.parent
+PRESETS = ROOT / "export_presets.cfg"
 SECTION = "[preset.0.options]"
 
 
 def _git(*args: str) -> str:
     try:
         return subprocess.run(
-            ["git", *args], capture_output=True, text=True, check=True
+            ["git", *args], cwd=ROOT, capture_output=True, text=True, check=True
         ).stdout.strip()
     except (subprocess.CalledProcessError, FileNotFoundError):
         return ""
