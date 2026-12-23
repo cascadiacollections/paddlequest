@@ -71,6 +71,7 @@ HEADER_ALIASES = {
     "fps": "average_frame_rate",
     "app_gpu_time": "app_gpu_time_microseconds",
     "app_gpu_time_us": "app_gpu_time_microseconds",
+    "app_gpu_time_milliseconds": "app_gpu_time_ms",
     "cpu_utilization": "cpu_utilization_percentage",
     "gpu_utilization": "gpu_utilization_percentage",
     "stale_frames": "stale_frame_count",
@@ -259,7 +260,7 @@ def _normalize_header(header: str) -> str:
     timestamp = re.fullmatch(r"time(?:stamp)?\s*\(\s*(ms|s)\s*\)", text)
     if timestamp:
         return f"timestamp_{timestamp[1]}"
-    if re.fullmatch(r"app[ _]+gpu[ _]+time\s*\(\s*ms\s*\)", text):
+    if re.fullmatch(r"app[ _]+gpu[ _]+time\s*\(\s*(?:ms|milliseconds)\s*\)", text):
         return "app_gpu_time_ms"
     text = re.sub(r"\(.*?\)", "", text)
     text = text.replace("μ", "u").replace("µ", "u")
@@ -305,8 +306,8 @@ def parse_ovr_csv(text: str) -> OvrReport:
 
     Unknown headers are left unused rather than mapped to a nearby column.
     If multiple columns map to the same metric, the first wins.
-    App GPU time is converted from microseconds to milliseconds. There is no
-    app CPU time column to convert.
+    App GPU time is reported in milliseconds, with unlabeled values treated
+    as microseconds. There is no app CPU time column to convert.
     """
     sample = text.lstrip("\ufeff")
     # newline="" is what the csv module asks for: it finds the row ends
