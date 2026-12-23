@@ -198,3 +198,11 @@ func test_the_cursor_centre_is_the_point_the_touch_hits() -> void:
 func test_cursor_status_reports_the_wish() -> void:
 	panel.point_at(Vector2(0.25, 0.5))
 	assert_eq(panel.cursor_status(), "show=true embed=false at=0.25,0.50")
+
+
+func test_embed_html_escapes_attribute_characters() -> void:
+	var malicious := 'https://www.youtube.com/embed/x?a=1&b=2"><script>alert(1)</script>'
+	var html := XRWebPanel.embed_html(malicious)
+	assert_false(html.contains('"><script>'), "must not break out of iframe src")
+	assert_string_contains(html, "a=1&amp;b=2")
+	assert_string_contains(html, "&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;")
