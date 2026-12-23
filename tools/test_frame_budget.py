@@ -235,6 +235,11 @@ class OvrCsvTest(unittest.TestCase):
         self.assertNotIn("ovr.app_cpu_time_ms=0", summary)
         self.assertNotIn("warning=", summary)
 
+    def test_gpu_time_in_milliseconds(self) -> None:
+        report = frame_budget.parse_ovr_csv("App GPU Time (ms)\n4\n6\n")
+        self.assertEqual(report.app_gpu_time_ms_avg, 5.0)
+        self.assertEqual(report.app_gpu_time_ms_worst, 6.0)
+
     def test_display_names_map_and_missing_columns_stay_blank(self) -> None:
         text = textwrap.dedent(
             """\

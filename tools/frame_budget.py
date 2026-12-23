@@ -259,6 +259,8 @@ def _normalize_header(header: str) -> str:
     timestamp = re.fullmatch(r"time(?:stamp)?\s*\(\s*(ms|s)\s*\)", text)
     if timestamp:
         return f"timestamp_{timestamp[1]}"
+    if re.fullmatch(r"app[ _]+gpu[ _]+time\s*\(\s*ms\s*\)", text):
+        return "app_gpu_time_ms"
     text = re.sub(r"\(.*?\)", "", text)
     text = text.replace("μ", "u").replace("µ", "u")
     text = re.sub(r"[^a-z0-9]+", "_", text).strip("_")
@@ -313,12 +315,17 @@ def parse_ovr_csv(text: str) -> OvrReport:
     fieldnames = next(reader, [])
     index: dict[str, int] = {}
     timestamp_unit = None
+    gpu_units_per_ms = 1000
     for column, original in enumerate(fieldnames):
         key = _normalize_header(original)
         if key in {"timestamp_ms", "timestamp_s"}:
             if "timestamp" not in index:
                 timestamp_unit = key.removeprefix("timestamp_")
             key = "timestamp"
+        if key == "app_gpu_time_ms":
+            key = "app_gpu_time_microseconds"
+            if key not in index:
+                gpu_units_per_ms = 1
         index.setdefault(key, column)
 
     wanted = {
@@ -381,8 +388,8 @@ def parse_ovr_csv(text: str) -> OvrReport:
         early_frame_count_sum=(
             sum(wanted["early_frame_count"]) if wanted["early_frame_count"] else None
         ),
-        app_gpu_time_ms_avg=_mean(gpu) / 1000 if gpu else None,
-        app_gpu_time_ms_worst=max(gpu) / 1000 if gpu else None,
+        app_gpu_time_ms_avg=_mean(gpu) / gpu_units_per_ms if gpu else None,
+        app_gpu_time_ms_worst=max(gpu) / gpu_units_per_ms if gpu else None,
         cpu_utilization_pct_avg=_mean(wanted["cpu_utilization_percentage"]),
         gpu_utilization_pct_avg=_mean(wanted["gpu_utilization_percentage"]),
         foveation_levels=tuple(
