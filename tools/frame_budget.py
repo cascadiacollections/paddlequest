@@ -207,7 +207,7 @@ def parse_surfaceflinger(text: str) -> SurfaceFlingerReport:
             continue
         numbers = [int(part) for part in parts]
         if len(numbers) == 1:
-            if numbers[0] > 0:
+            if 0 < numbers[0] < INT64_MAX:
                 periods.append(numbers[0])
             continue
         if len(numbers) != 3:
@@ -230,7 +230,7 @@ def parse_surfaceflinger(text: str) -> SurfaceFlingerReport:
     else:
         # Compare the full range, not the first poll, against the 0.5% tolerance.
         shortest = min(periods)
-        if (max(periods) - shortest) / shortest >= 0.005:
+        if (max(periods) - shortest) * 200 >= shortest:
             listed = " ".join(str(period) for period in sorted(set(periods)))
             note = "refresh period changed during the capture: " + listed
         else:
@@ -671,9 +671,12 @@ def _run_shell(
 
 
 def _newest_csv() -> tuple[str | None, str]:
-    listing = _run_shell(
-        AdbCommand(f"find {shlex.quote(OVR_CSV_DIR)} -name '*.csv' -type f")
-    )
+    try:
+        listing = _run_shell(
+            AdbCommand(f"find {shlex.quote(OVR_CSV_DIR)} -name '*.csv' -type f")
+        )
+    except subprocess.TimeoutExpired:
+        return None, "find timed out"
     detail = (listing.stdout or "") + (listing.stderr or "")
     if listing.returncode != 0:
         return None, detail or "find failed"
@@ -688,9 +691,15 @@ def _newest_csv() -> tuple[str | None, str]:
     newest_mtime = -1
     notes = [detail]
     for remote in paths:
-        stamped = _run_shell(AdbCommand("stat -c %Y " + shlex.quote(remote)))
+        try:
+            stamped = _run_shell(AdbCommand("stat -c %Y " + shlex.quote(remote)))
+        except subprocess.TimeoutExpired:
+            notes.append(f"stat timed out for {remote}")
+            continue
         notes.append(stamped.stdout)
         notes.append(stamped.stderr)
+        if stamped.returncode != 0:
+            continue
         try:
             mtime = int(stamped.stdout.strip().split()[0])
         except (ValueError, IndexError):
@@ -723,7 +732,11 @@ def capture(seconds: float) -> int:
         print("Commands: docs/frame-budget.md", file=sys.stderr)
         return 2
 
-    running = _run_shell(PIDOF)
+    try:
+        running = _run_shell(PIDOF)
+    except subprocess.TimeoutExpired:
+        print("adb shell pidof timed out", file=sys.stderr)
+        return 2
     if running.returncode != 0 or not running.stdout.strip():
         print("Paddle Quest is not running on the device.", file=sys.stderr)
         print(
@@ -769,9 +782,14 @@ def capture(seconds: float) -> int:
         + "\n"
     )
 
-    listed = _run_shell(LAYER_LIST)
-    (out / "surfaceflinger-layers.txt").write_text(listed.stdout + listed.stderr)
-    layer = select_layer(listed.stdout)
+    try:
+        listed = _run_shell(LAYER_LIST)
+    except subprocess.TimeoutExpired:
+        (out / "surfaceflinger-layers.txt").write_text("TIMEOUT\n")
+        layer = None
+    else:
+        (out / "surfaceflinger-layers.txt").write_text(listed.stdout + listed.stderr)
+        layer = select_layer(listed.stdout)
     (out / "surfaceflinger-layer.txt").write_text((layer or "not-found") + "\n")
     if layer:
         print(f"surfaceflinger layer: {layer}")
@@ -780,7 +798,10 @@ def capture(seconds: float) -> int:
             "package was not in `dumpsys SurfaceFlinger --list`; dumping without a layer name"
         )
 
-    _run_shell(LATENCY_CLEAR)
+    try:
+        _run_shell(LATENCY_CLEAR)
+    except subprocess.TimeoutExpired:
+        print("dumpsys SurfaceFlinger --latency-clear timed out; continuing")
     chunks: list[str] = []
     started = time.monotonic()
     next_report = started
@@ -822,17 +843,18 @@ def capture(seconds: float) -> int:
 def _pull_and_summarize(out: Path) -> int:
     remote, note = _newest_csv()
     pull_note = note
+    csv_path = out / "ovr-metrics.csv"
     if remote:
         try:
-            pulled = _run(["pull", remote, str(out / "ovr-metrics.csv")], timeout=60)
+            pulled = _run(["pull", remote, str(csv_path)], timeout=60)
         except subprocess.TimeoutExpired:
             pull_note += "\nadb pull timed out\n"
+            if csv_path.exists():
+                csv_path.unlink()
         else:
             pull_note += f"\n$ adb pull {remote}\n{pulled.stdout}{pulled.stderr}\nexit={pulled.returncode}\n"
-            if pulled.returncode != 0:
-                csv_path = out / "ovr-metrics.csv"
-                if csv_path.exists():
-                    csv_path.unlink()
+            if pulled.returncode != 0 and csv_path.exists():
+                csv_path.unlink()
     else:
         pull_note += (
             "\nNo OVR Metrics CSV. Install OVR Metrics Tool before launching the game, "

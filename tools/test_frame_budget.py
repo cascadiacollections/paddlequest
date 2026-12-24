@@ -4,6 +4,8 @@ The fixtures below are synthetic dumps. They check the arithmetic. They are
 not a Quest or Steam Frame measurement, and nothing here writes the README.
 """
 
+import contextlib
+import io
 import math
 import subprocess
 import sys
@@ -148,6 +150,91 @@ class SurfaceFlingerTest(unittest.TestCase):
                 self.assertIsNone(report.refresh_hz)
                 self.assertIsNone(report.dropped_frames)
                 self.assertIn("refresh period changed", report.note or "")
+
+    def test_out_of_range_refresh_period_lines_are_skipped_without_overflow(
+        self,
+    ) -> None:
+        huge = "9" * 400
+        text = (
+            _dump(PERIOD_90, _presents(PERIOD_90, 3))
+            + f"{frame_budget.INT64_MAX}\n"
+            + f"{huge}\n"
+        )
+        report = frame_budget.parse_surfaceflinger(text)
+        self.assertEqual(report.samples, 1)
+        self.assertEqual(report.frames, 3)
+        self.assertAlmostEqual(report.refresh_hz, 90.0, places=2)
+        self.assertEqual(report.dropped_frames, 0)
+
+        only_huge = frame_budget.parse_surfaceflinger(f"{huge}\n")
+        self.assertEqual(only_huge.samples, 0)
+        self.assertIsNone(only_huge.refresh_hz)
+        self.assertEqual(only_huge.note, "no refresh period in the dump")
+
+    def test_newest_csv_timeout_preserves_surfaceflinger_summary(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "surfaceflinger-latency.txt").write_text(
+                _dump(PERIOD_90, _presents(PERIOD_90, 4))
+            )
+            (out / "surfaceflinger-layer.txt").write_text("synthetic-layer\n")
+            with (
+                mock.patch.object(
+                    frame_budget,
+                    "_run_shell",
+                    side_effect=subprocess.TimeoutExpired(["adb", "shell", "find"], 20),
+                ),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                rc = frame_budget._pull_and_summarize(out)
+            self.assertEqual(rc, 0)
+            summary = (out / "summary.txt").read_text()
+            self.assertIn("surfaceflinger.frames=4", summary)
+            self.assertIn("ovr.note=no csv", summary)
+            self.assertIn("timed out", (out / "ovr-pull.txt").read_text())
+
+    def test_pull_timeout_removes_partial_ovr_csv(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "surfaceflinger-latency.txt").write_text("")
+            (out / "surfaceflinger-layer.txt").write_text("synthetic-layer\n")
+            csv_path = out / "ovr-metrics.csv"
+
+            def fake_pull(args: list[str], timeout: float):
+                csv_path.write_text("average_frame_rate\n90\n")
+                raise subprocess.TimeoutExpired(["adb", *args], timeout)
+
+            with (
+                mock.patch.object(
+                    frame_budget,
+                    "_newest_csv",
+                    return_value=("/sdcard/a.csv", "found"),
+                ),
+                mock.patch.object(frame_budget, "_run", side_effect=fake_pull),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                rc = frame_budget._pull_and_summarize(out)
+            self.assertEqual(rc, 1)
+            self.assertFalse(csv_path.exists())
+            summary = (out / "summary.txt").read_text()
+            self.assertIn("ovr.note=no csv", summary)
+            self.assertIn("adb pull timed out", (out / "ovr-pull.txt").read_text())
+
+    def test_newest_csv_ignores_nonzero_stat_output(self) -> None:
+        listing = subprocess.CompletedProcess(
+            ["adb"], 0, "/sdcard/older.csv\n/sdcard/broken.csv\n", ""
+        )
+
+        def fake_shell(command: frame_budget.AdbCommand, timeout: float = 20):
+            if command.remote.startswith("find "):
+                return listing
+            if "older.csv" in command.remote:
+                return subprocess.CompletedProcess(["adb"], 0, "100\n", "")
+            return subprocess.CompletedProcess(["adb"], 1, "999999 error\n", "")
+
+        with mock.patch.object(frame_budget, "_run_shell", side_effect=fake_shell):
+            newest, _note = frame_budget._newest_csv()
+        self.assertEqual(newest, "/sdcard/older.csv")
 
     def test_layer_names_are_quoted_for_the_device_shell(self) -> None:
         remote = frame_budget.latency_command("SurfaceView[pkg]#0").remote
@@ -441,6 +528,64 @@ class CaptureContractTest(unittest.TestCase):
                 with self.subTest(seconds=seconds):
                     self.assertEqual(frame_budget.capture(seconds), 2)
         run_adb.assert_not_called()
+
+    def test_capture_handles_pidof_timeout_cleanly(self) -> None:
+        devices = subprocess.CompletedProcess(
+            ["adb", "devices"], 0, "List of devices attached\nquest1\tdevice\n", ""
+        )
+        stderr = io.StringIO()
+        with (
+            mock.patch.object(frame_budget, "_run", return_value=devices),
+            mock.patch.object(
+                frame_budget,
+                "_run_shell",
+                side_effect=subprocess.TimeoutExpired(["adb", "shell", "pidof"], 20),
+            ),
+            contextlib.redirect_stderr(stderr),
+        ):
+            rc = frame_budget.capture(1.0)
+        self.assertEqual(rc, 2)
+        self.assertIn("timed out", stderr.getvalue())
+
+    def test_capture_survives_layer_list_and_latency_clear_timeouts(self) -> None:
+        devices = subprocess.CompletedProcess(
+            ["adb", "devices"], 0, "List of devices attached\nquest1\tdevice\n", ""
+        )
+        ok_dump = _dump(PERIOD_90, _presents(PERIOD_90, 4))
+
+        def fake_shell(command: frame_budget.AdbCommand, timeout: float = 20):
+            if command == frame_budget.PIDOF:
+                return subprocess.CompletedProcess(["adb"], 0, "1234\n", "")
+            if command in (frame_budget.LAYER_LIST, frame_budget.LATENCY_CLEAR):
+                raise subprocess.TimeoutExpired(
+                    ["adb", "shell", command.remote], timeout
+                )
+            if command.remote.startswith("dumpsys SurfaceFlinger --latency"):
+                return subprocess.CompletedProcess(["adb"], 0, ok_dump, "")
+            return subprocess.CompletedProcess(["adb"], 0, "", "")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_root = Path(tmp)
+            with (
+                mock.patch.object(frame_budget, "ROOT", fake_root),
+                mock.patch.object(frame_budget, "_run", return_value=devices),
+                mock.patch.object(frame_budget, "_run_shell", side_effect=fake_shell),
+                mock.patch.object(
+                    frame_budget, "_newest_csv", return_value=(None, "no csv")
+                ),
+                mock.patch.object(frame_budget.time, "sleep"),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                rc = frame_budget.capture(0.01)
+            self.assertEqual(rc, 0)
+            runs = list((fake_root / "build" / "frame-budget").iterdir())
+            self.assertEqual(len(runs), 1)
+            summary = (runs[0] / "summary.txt").read_text()
+            self.assertIn("surfaceflinger.frames=4", summary)
+            self.assertIn("surfaceflinger.layer=not-found", summary)
+            self.assertIn(
+                "TIMEOUT", (runs[0] / "surfaceflinger-layers.txt").read_text()
+            )
 
     def test_justfile_exposes_the_recipe(self) -> None:
         text = (ROOT / "justfile").read_text()

@@ -82,6 +82,8 @@ func toggle() -> void:
 
 
 func open() -> void:
+	if _open:
+		return
 	_open = true
 	_selected = 0
 	_repeat_armed = true
@@ -92,6 +94,8 @@ func open() -> void:
 
 
 func close() -> void:
+	if not _open:
+		return
 	_open = false
 	visible = false
 	closed.emit()

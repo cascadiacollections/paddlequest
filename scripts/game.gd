@@ -188,7 +188,8 @@ func _on_menu_closed() -> void:
 	# trip it.
 	_since_progress = 0.0
 	_in_play = _was_in_play
-	_refresh_label()
+	if _in_play:
+		_refresh_label()
 
 
 func _on_paddle_hit(_impact: float) -> void:

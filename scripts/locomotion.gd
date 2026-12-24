@@ -162,10 +162,15 @@ func _move(strafe: float, forward: float, delta: float) -> bool:
 	var ahead := -basis.z
 	right.y = 0.0
 	ahead.y = 0.0
-	if right.length_squared() < 0.0001 or ahead.length_squared() < 0.0001:
+	var direction := Vector3.ZERO
+	if right.length_squared() >= 0.0001:
+		direction += right.normalized() * strafe
+	if ahead.length_squared() >= 0.0001:
+		direction += ahead.normalized() * forward
+	if direction.length_squared() < 0.000001:
 		return false
 
-	var motion := (right.normalized() * strafe + ahead.normalized() * forward) * speed * delta
+	var motion := direction * speed * delta
 	# Clamp where the head ends up rather than the origin: in roomscale the two
 	# can be a metre apart, and clamping the origin still lets the head clip a
 	# wall.
