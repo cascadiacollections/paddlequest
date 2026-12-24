@@ -4,6 +4,11 @@
 > clean on 4.8-stable against 4.7.2 (results below, under
 > [4.8-stable](#48-stable-11-dec-2026)). The beta 2 sections are kept as the
 > historical record; the pin table describes the state at the time.
+>
+> **Update, 24 Dec 2026:** the opt-in recipe is now `just trial-49`
+> (`tools/godot_49_trial.sh`, workflow `godot-4.9-trial.yml`, default
+> `4.9-dev1`). Production builds stay on 4.8-stable. The 4.9-dev1 run is
+> in `docs/godot-4.9-dev1-trial.md`.
 
 Opt-in check of this project on Godot 4.8 beta 2. The editor, CI and exports
 stay on the stable pin.
@@ -24,10 +29,11 @@ here bumps 4.7.2.
 ## How to run it
 
 ```bash
-just trial-48
+GODOT_TRIAL_TAG=4.8-beta2 just trial-49
 ```
 
-That is `tools/godot_48_trial.sh`. It downloads the official 4.8-beta2 editor
+That is `tools/godot_49_trial.sh`. The recipe now defaults to `4.9-dev1`;
+pass `GODOT_TRIAL_TAG` to repeat a 4.8 tag. It downloads the official editor
 and export templates into `~/.cache/paddlequest/godot-trial`, checks them
 against the published SHA-512 sums, and runs import, the GUT suite, the smoke
 run and both release exports on a copy of the project. With
@@ -40,8 +46,10 @@ the Dockerfile pin disagrees. It does not put a `godot` binary on `PATH`, and
 it checks at the end that `project.godot`, `export_presets.cfg`, the workflow
 and the devcontainer are unmodified.
 
-CI: **Godot 4.8 trial** (`godot-4.8-trial.yml`, version input), `workflow_dispatch` only. It is not part of
-`build.yml` and does not gate pull requests.
+CI: **Godot 4.9 trial** (`godot-4.9-trial.yml`, version input, default
+`4.9-dev1`), `workflow_dispatch` only. It is not part of `build.yml` and
+does not gate pull requests. Dispatch it with a 4.8 tag to repeat this
+record.
 
 This trial uses the official binaries. It does not compile Godot, so it does
 not check the engine-build Python floor (3.9 to 3.10, GH-122597). That check
@@ -160,7 +168,7 @@ this trial could export.
 
 ## 4.8-stable (11 Dec 2026)
 
-`GODOT_TRIAL_TAG=4.8-stable bash tools/godot_48_trial.sh`, locally (JDK 21,
+`GODOT_TRIAL_TAG=4.8-stable bash tools/godot_49_trial.sh`, locally (JDK 21,
 `ANDROID_HOME` set) and as the **Godot 4.8 trial** workflow dispatched with
 `4.8-stable` (run 48829347671). Same project at `origin/main` dfcf9ad (17
 test scripts), vendors 5.1.0-stable, GUT 9.7.1. Both exit 0, "trial

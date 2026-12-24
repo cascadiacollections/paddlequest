@@ -494,13 +494,15 @@ was verified to produce a working toolchain, but note it cannot help with the
 headset half of the loop - deploying and testing still needs local USB.
 
 The pin moved from 4.7.2 to 4.8-stable after the opt-in trial ran clean on
-it. `just trial-48` (or the **Godot 4.8 trial** workflow, which is
-`workflow_dispatch` only and takes a godot-builds tag as an input) imports,
-tests and exports a copy of the project on another build with matching
-templates, and compares sizes with the pin. It does not replace `godot` on
-`PATH`. The recorded results (beta 2, and 4.8-stable against 4.7.2) are in
+it. `just trial-49` (or the **Godot 4.9 trial** workflow, which is
+`workflow_dispatch` only and takes a godot-builds tag as an input, default
+`4.9-dev1`) imports, tests and exports a copy of the project on another
+build with matching templates, and compares sizes with the pin. It does
+not replace `godot` on `PATH`. Production builds stay on 4.8-stable. The
+recorded 4.8 results (beta 2, and 4.8-stable against 4.7.2) are in
 `docs/godot-4.8-beta2-trial.md`; the headset checklist is
-`docs/godot-4.8-beta2-device-trial.md`.
+`docs/godot-4.8-beta2-device-trial.md`. The 4.9-dev1 run is in
+`docs/godot-4.9-dev1-trial.md`.
 
 Pushing a tag matching `v*` drafts a GitHub Release with both builds
 attached, using the `gh` CLI the runner already ships. It is a draft, so a
