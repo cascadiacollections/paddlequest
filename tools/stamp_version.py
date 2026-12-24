@@ -70,10 +70,13 @@ def quoted(value: str) -> str:
 
 def stamp(text: str, code: int, name: str) -> str:
     """Rewrite version/code and version/name inside the Android preset only."""
-    start = text.index(SECTION)
+    header = re.search(rf"^[ \t]*{re.escape(SECTION)}[ \t]*(?:;[^\n]*)?$", text, re.M)
+    if header is None:
+        sys.exit(f"{SECTION} section not found")
     # Up to the next section header, so a later preset is never touched.
-    nxt = text.find("\n[", start + len(SECTION))
-    end = len(text) if nxt == -1 else nxt
+    start = header.end()
+    nxt = re.search(r"\n[ \t]*\[", text[start:])
+    end = len(text) if nxt is None else start + nxt.start()
     body = text[start:end]
 
     # The replacements are functions so that re does not read them as
@@ -109,9 +112,6 @@ def main() -> None:
         sys.exit(f"version code must be a positive integer, got {code}")
 
     original = open(PRESETS).read()
-    if SECTION not in original:
-        sys.exit(f"{SECTION} not found in {PRESETS}")
-
     updated = stamp(original, code, name)
     if args.check:
         print(f"would stamp version code {code}, name {name}")
