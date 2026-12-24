@@ -511,9 +511,13 @@ func cursor_status() -> String:
 ##
 ## Does not record the send. point_at() stamps the interval only after the
 ## script is queued, so this can be called from a test with no WebView.
+## Hiding a visible cursor bypasses the interval throttle so a one-shot
+## hide_cursor() within cursor_interval_msec never leaves the dot stuck.
 func cursor_update_due(now_msec: int) -> bool:
 	if _cursor_wanted == _cursor_sent:
 		return false
+	if _cursor_wanted == CURSOR_HIDDEN:
+		return true
 	return now_msec - _cursor_sent_msec >= cursor_interval_msec
 
 

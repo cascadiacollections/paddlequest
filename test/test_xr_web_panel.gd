@@ -156,6 +156,17 @@ func test_cursor_updates_are_throttled_and_deduplicated() -> void:
 
 	assert_false(panel.cursor_update_due(2000), "nothing to send when it has not moved")
 
+	# Hiding the cursor (e.g. one-shot hide_cursor() when a hand disappears)
+	# must not be dropped by the move throttle, or the dot stays stuck visible.
+	panel._cursor_wanted = XRWebPanel.CURSOR_HIDDEN
+	assert_true(
+		panel.cursor_update_due(1040),
+		"hiding a visible cursor is due immediately even within cursor_interval_msec"
+	)
+	panel._cursor_sent = XRWebPanel.CURSOR_HIDDEN
+	panel._cursor_sent_msec = 1040
+	assert_false(panel.cursor_update_due(1045), "repeated hides stay deduplicated")
+
 
 func test_pointing_off_device_sends_nothing_and_does_not_throw() -> void:
 	# No WebView, so point_at() must stop before reaching for the bridge.
