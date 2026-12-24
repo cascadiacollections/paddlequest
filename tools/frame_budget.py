@@ -78,8 +78,12 @@ HEADER_ALIASES = {
     "max_consecutive_stale_frames": "stale_frames_consecutive",
     "consecutive_stale_frames": "stale_frames_consecutive",
     "timestampms": "timestamp_ms",
+    "timestamp_milliseconds": "timestamp_ms",
     "time_ms": "timestamp_ms",
+    "time_milliseconds": "timestamp_ms",
+    "timestamp_seconds": "timestamp_s",
     "time_s": "timestamp_s",
+    "time_seconds": "timestamp_s",
 }
 
 
@@ -257,9 +261,12 @@ def parse_surfaceflinger(text: str) -> SurfaceFlingerReport:
 
 def _normalize_header(header: str) -> str:
     text = header.strip().lower()
-    timestamp = re.fullmatch(r"time(?:stamp)?\s*\(\s*(ms|s)\s*\)", text)
+    timestamp = re.fullmatch(
+        r"time(?:stamp)?\s*\(\s*(ms|milliseconds|s|seconds)\s*\)", text
+    )
     if timestamp:
-        return f"timestamp_{timestamp[1]}"
+        unit = "ms" if timestamp[1].startswith("m") else "s"
+        return f"timestamp_{unit}"
     if re.fullmatch(r"app[ _]+gpu[ _]+time\s*\(\s*(?:ms|milliseconds)\s*\)", text):
         return "app_gpu_time_ms"
     text = re.sub(r"\(.*?\)", "", text)

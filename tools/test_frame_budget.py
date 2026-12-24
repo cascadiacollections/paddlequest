@@ -263,8 +263,12 @@ class OvrCsvTest(unittest.TestCase):
             "timestamp_ms",
             "timestampms",
             "time_ms",
+            "timestamp_milliseconds",
+            "time_milliseconds",
             "Timestamp (ms)",
             "Time (ms)",
+            "Timestamp (milliseconds)",
+            "Time (milliseconds)",
         ):
             with self.subTest(header=header):
                 report = frame_budget.parse_ovr_csv(f"{header}\n0\n10\n20\n")
@@ -285,7 +289,16 @@ class OvrCsvTest(unittest.TestCase):
                 self.assertEqual(report.rows, 3)
 
     def test_explicit_seconds_with_long_intervals(self) -> None:
-        for header in ("timestamp_s", "time_s", "Timestamp (s)", "Time (s)"):
+        for header in (
+            "timestamp_s",
+            "time_s",
+            "timestamp_seconds",
+            "time_seconds",
+            "Timestamp (s)",
+            "Time (s)",
+            "Timestamp (seconds)",
+            "Time (seconds)",
+        ):
             with self.subTest(header=header):
                 report = frame_budget.parse_ovr_csv(f"{header}\n0\n60\n120\n")
                 self.assertEqual(report.timestamp_span_s, 120.0)
