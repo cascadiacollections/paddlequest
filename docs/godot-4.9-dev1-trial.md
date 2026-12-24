@@ -44,9 +44,9 @@ does not check engine-build Python floors.
 ## 4.9-dev1 (24 Dec 2026)
 
 `GODOT_TRIAL_TAG=4.9-dev1 bash tools/godot_49_trial.sh`, locally (JDK 21,
-`ANDROID_HOME` set). Same project at this branch, vendors 5.1.0-stable,
-GUT 9.7.1. Exit 0, "trial finished clean". SHA-512 verification passed for
-`Godot_v4.9-dev1_linux.x86_64.zip` and
+`ANDROID_HOME` set), after rebasing onto `origin/main` d319030. Vendors
+5.1.0-stable, GUT 9.7.1. Exit 0, "trial finished clean". SHA-512
+verification passed for `Godot_v4.9-dev1_linux.x86_64.zip` and
 `Godot_v4.9-dev1_export_templates.tpz` against the 4.9-dev1
 `SHA512-SUMS.txt`.
 
@@ -56,7 +56,7 @@ GUT 9.7.1. Exit 0, "trial finished clean". SHA-512 verification passed for
 | Template build key | `4.8.stable` | `4.9.dev1` |
 | Commit in editor and template | `6b1d9928daae3867beddb1110a99468b4b09cf34` | `1d0a6fe97e8e19781f4915dafa6f745f795ce73e` |
 | Imported resources | 66 | 66 |
-| GUT | 18/18 scripts, 124/124 tests, 742 asserts | 18/18 scripts, 124/124 tests, 742 asserts |
+| GUT | 18/18 scripts, 130/130 tests, 777 asserts | 18/18 scripts, 130/130 tests, 777 asserts |
 | Smoke | exit 0, no script errors | exit 0, no script errors |
 | `project.godot` / `export_presets.cfg` rewritten | no | no |
 
@@ -69,8 +69,8 @@ byte-identical, 3,898,192).
 
 | Artifact | 4.8-stable | 4.9-dev1 | 4.9 − 4.8 |
 |---|---:|---:|---:|
-| Quest release APK | 79,169,786 | 78,447,966 | −721,820 (−0.9%) |
-| Steam Frame `paddlequest.arm64` | 69,951,168 | 69,406,832 | −544,336 (−0.8%) |
+| Quest release APK | 79,175,466 | 78,453,642 | −721,824 (−0.9%) |
+| Steam Frame `paddlequest.arm64` | 69,956,896 | 69,412,560 | −544,336 (−0.8%) |
 | `libgodot_android.so` (in APK) | 65,168,288 | 64,438,432 | −729,856 |
 | `libopenxr_loader.so` (in APK) | 1,662,216 | 1,661,048 | −1,168 |
 | `linux_release.arm64` template | 68,216,816 | 67,672,176 | −544,640 |
