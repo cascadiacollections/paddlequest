@@ -47,6 +47,18 @@ class StampTest(unittest.TestCase):
             stamped.replace("=37", "=1").replace("v0.4.0-2-gabc1234", "1.0"), PRESETS
         )
 
+    def test_section_name_in_comment_does_not_select_another_preset(self) -> None:
+        android, steam = PRESETS.split("[preset.1]\n")
+        steam = steam.replace(
+            "version/code=41",
+            "; Unlike [preset.0.options], this is not Android.\nversion/code=41",
+        )
+        text = "[preset.1]\n" + steam + "\n" + android
+        expected = text.replace(
+            'version/code=1\nversion/name="1.0"', 'version/code=37\nversion/name="v2"'
+        )
+        self.assertEqual(stamp_version.stamp(text, 37, "v2"), expected)
+
     def test_the_repo_presets_take_a_stamp(self) -> None:
         text = (ROOT / "export_presets.cfg").read_text()
         stamped = stamp_version.stamp(text, 2, "v2")
