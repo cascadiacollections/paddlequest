@@ -47,6 +47,13 @@ class StampTest(unittest.TestCase):
             stamped.replace("=37", "=1").replace("v0.4.0-2-gabc1234", "1.0"), PRESETS
         )
 
+    def test_preserves_whitespace_around_version_assignments(self) -> None:
+        text = PRESETS.replace("version/code=1\n", "  version/code = 1\n").replace(
+            'version/name="1.0"', '\tversion/name\t=\t"1.0"'
+        )
+        expected = text.replace(" = 1\n", " = 37\n").replace('"1.0"', '"v2"')
+        self.assertEqual(stamp_version.stamp(text, 37, "v2"), expected)
+
     def test_section_name_in_comment_does_not_select_another_preset(self) -> None:
         android, steam = PRESETS.split("[preset.1]\n")
         steam = steam.replace(

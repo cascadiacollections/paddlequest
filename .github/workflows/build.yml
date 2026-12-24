@@ -204,7 +204,7 @@ jobs:
       - name: Stamp the build version
         run: |
           python3 tools/stamp_version.py
-          grep -E '^version/(code|name)=' export_presets.cfg
+          grep -E '^[[:blank:]]*version/(code|name)[[:blank:]]*=' export_presets.cfg
 
       # Godot's headless editor reliably aborts on teardown under CI (exit 134)
       # after the work itself has finished, so these steps assert on what they
