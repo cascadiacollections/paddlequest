@@ -224,7 +224,7 @@ class _RecordingPanel:
 		return sent
 
 
-func test_tap_outside_tree_returns_false_without_sending_down() -> void:
+func test_tap_sends_down_then_up_unless_superseded() -> void:
 	var detached := _RecordingPanel.new()
 	detached._web_view = RefCounted.new()
 	var accepted := detached.tap(Vector2(0.5, 0.5))
@@ -232,8 +232,6 @@ func test_tap_outside_tree_returns_false_without_sending_down() -> void:
 	assert_eq(detached.actions, [], "and must not send an unmatched ACTION_DOWN")
 	detached.free()
 
-
-func test_tap_sends_down_then_up_unless_superseded() -> void:
 	var live := _RecordingPanel.new()
 	live.tap_hold_msec = 20.0
 	live.android_surface_size = Vector2i(1280, 720)
