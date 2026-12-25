@@ -586,7 +586,9 @@ def shipping_warnings(project_text: str) -> tuple[str, ...]:
     """Flag a local project.godot that is not the shipping renderer."""
     warnings = []
     foveation = re.search(
-        r"^openxr/foveation_level=(\S+)\s*$", project_text, re.MULTILINE
+        r"^[ \t]*openxr/foveation_level[ \t]*=[ \t]*(\S+)[ \t]*\r?$",
+        project_text,
+        re.MULTILINE,
     )
     if foveation is None:
         warnings.append(
@@ -599,7 +601,9 @@ def shipping_warnings(project_text: str) -> tuple[str, ...]:
             + ". The shipping baseline is 0 (level 2 is a black view on a Quest Pro)."
         )
     dynamic = re.search(
-        r"^openxr/foveation_dynamic=(\S+)\s*$", project_text, re.MULTILINE
+        r"^[ \t]*openxr/foveation_dynamic[ \t]*=[ \t]*(\S+)[ \t]*\r?$",
+        project_text,
+        re.MULTILINE,
     )
     if dynamic is not None and dynamic.group(1) != "false":
         warnings.append(
@@ -607,17 +611,16 @@ def shipping_warnings(project_text: str) -> tuple[str, ...]:
             + dynamic.group(1)
             + ". The shipping baseline is false."
         )
-    method = re.search(
-        r'^renderer/rendering_method="([^"]+)"\s*$',
-        project_text,
-        re.MULTILINE,
-    )
-    if method is not None and method.group(1) != "mobile":
-        warnings.append(
-            'renderer/rendering_method is "'
-            + method.group(1)
-            + '". The shipping renderer is mobile.'
+    for key in ("renderer/rendering_method", "renderer/rendering_method.mobile"):
+        method = re.search(
+            rf'^[ \t]*{re.escape(key)}[ \t]*=[ \t]*"([^"]*)"[ \t]*\r?$',
+            project_text,
+            re.MULTILINE,
         )
+        if method is not None and method.group(1) != "mobile":
+            warnings.append(
+                f'{key} is "' + method.group(1) + '". The shipping renderer is mobile.'
+            )
     return tuple(warnings)
 
 

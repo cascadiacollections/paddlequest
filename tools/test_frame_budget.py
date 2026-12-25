@@ -467,6 +467,52 @@ class CaptureContractTest(unittest.TestCase):
         warnings = frame_budget.shipping_warnings(text)
         self.assertTrue(any("foveation_level=2" in warning for warning in warnings))
 
+    def test_mobile_renderer_override_and_spaced_assignments_are_flagged(self) -> None:
+        mobile_override = (
+            'renderer/rendering_method="mobile"\n'
+            'renderer/rendering_method.mobile="gl_compatibility"\n'
+            "openxr/foveation_level=0\n"
+            "openxr/foveation_dynamic=false\n"
+        )
+        warnings = frame_budget.shipping_warnings(mobile_override)
+        self.assertTrue(
+            any(
+                'renderer/rendering_method.mobile is "gl_compatibility"' in warning
+                for warning in warnings
+            ),
+            warnings,
+        )
+
+        spaced_shipping = (
+            'renderer/rendering_method = "mobile"\n'
+            'renderer/rendering_method.mobile = "mobile"\n'
+            "openxr/foveation_level = 0\n"
+            "openxr/foveation_dynamic = false\n"
+        )
+        self.assertEqual(frame_budget.shipping_warnings(spaced_shipping), ())
+
+        spaced_non_shipping = (
+            'renderer/rendering_method = "forward_plus"\n'
+            'renderer/rendering_method.mobile = "gl_compatibility"\n'
+            "openxr/foveation_level = 2\n"
+            "openxr/foveation_dynamic = true\n"
+        )
+        spaced_warnings = frame_budget.shipping_warnings(spaced_non_shipping)
+        self.assertTrue(any("foveation_level=2" in w for w in spaced_warnings))
+        self.assertTrue(any("foveation_dynamic=true" in w for w in spaced_warnings))
+        self.assertTrue(
+            any(
+                'renderer/rendering_method is "forward_plus"' in w
+                for w in spaced_warnings
+            )
+        )
+        self.assertTrue(
+            any(
+                'renderer/rendering_method.mobile is "gl_compatibility"' in w
+                for w in spaced_warnings
+            )
+        )
+
     def test_device_selection(self) -> None:
         listing = textwrap.dedent(
             """
