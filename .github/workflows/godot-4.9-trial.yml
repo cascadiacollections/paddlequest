@@ -1,4 +1,4 @@
-name: Godot 4.8 trial
+name: Godot 4.9 trial
 
 # Opt-in. workflow_dispatch only, so it is not part of the pull-request or
 # push build and cannot fail the stable gate. The stable editor, templates
@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       godot_version:
-        description: godot-builds release tag to try (e.g. 4.8-beta5, 4.8-rc1, 4.8-stable)
+        description: godot-builds release tag to try (e.g. 4.9-dev1, 4.9-beta1, 4.9-stable)
         required: true
-        default: 4.8-beta5
+        default: 4.9-dev1
 
 permissions:
   contents: read
@@ -39,7 +39,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/paddlequest/godot-trial/downloads
-          key: godot-trial-${{ inputs.godot_version }}-${{ hashFiles('tools/godot_48_trial.sh', '.github/workflows/build.yml', '.devcontainer/Dockerfile') }}
+          key: godot-trial-${{ inputs.godot_version }}-${{ hashFiles('tools/godot_49_trial.sh', '.github/workflows/build.yml', '.devcontainer/Dockerfile') }}
 
       - name: Run the ${{ inputs.godot_version }} trial
-        run: bash tools/godot_48_trial.sh
+        run: bash tools/godot_49_trial.sh

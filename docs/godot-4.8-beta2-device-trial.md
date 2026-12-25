@@ -10,8 +10,8 @@
 
 Confirm upstream fixes on a **4.8-beta2** export of this project. These are
 not known defects here. The build you ship is still 4.7.2 until that pin
-changes. Install the trial APK or Steam Frame binary from `just trial-48`,
-not the stable CI artifact.
+changes. Install the trial APK or Steam Frame binary from
+`GODOT_TRIAL_TAG=4.8-beta2 just trial-49`, not a 4.9 trial artifact.
 
 Run `docs/godot-4.8-beta2-trial.md` first so the editor and the templates are
 the pair that was checked (4.8-beta2, commit `cafc17a19`).

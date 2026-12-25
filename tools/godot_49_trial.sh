@@ -1,26 +1,25 @@
 #!/usr/bin/env bash
-# Opt-in Godot 4.8 pre-release compatibility trial (4.8-beta5 by default).
+# Opt-in Godot pre-release compatibility trial (4.9-dev1 by default).
 #
 # The editor, CI, devcontainer and exports stay on the stable pin (GODOT_VERSION
 # in .github/workflows/build.yml, which must match .devcontainer/Dockerfile).
-# This script downloads the beta editor and its matching export templates into
+# This script downloads the trial editor and its matching export templates into
 # its own cache, points that editor at those templates with an isolated
 # XDG_DATA_HOME, and runs import / GUT / smoke / export on a copy of the
 # project. It never installs a `godot` binary onto PATH and never writes the
-# beta back into the stable pin files.
+# trial build back into the stable pin files.
 #
 # Official release binaries only. Building Godot from source is out of scope,
-# so the 4.8 engine-build Python floor (3.9 -> 3.10, GH-122597) is not checked.
+# so engine-build Python floors are not checked.
 #
 # Usage:
-#   bash tools/godot_48_trial.sh
-#   GODOT_TRIAL_TAG=4.8-rc1 bash tools/godot_48_trial.sh      # another tag
-#   GODOT_TRIAL_SKIP_ANDROID=1 bash tools/godot_48_trial.sh   # no APK
-#   GODOT_TRIAL_SKIP_STABLE=1 bash tools/godot_48_trial.sh    # beta only
+#   bash tools/godot_49_trial.sh
+#   GODOT_TRIAL_TAG=4.9-beta1 bash tools/godot_49_trial.sh    # another tag
+#   GODOT_TRIAL_SKIP_ANDROID=1 bash tools/godot_49_trial.sh   # no APK
+#   GODOT_TRIAL_SKIP_STABLE=1 bash tools/godot_49_trial.sh    # trial only
 #
 # Android export runs when ANDROID_HOME is set and points at an SDK. The Quest
-# preset needs JDK 17+ (this project uses 21) and does not ask for a newer NDK
-# or compile SDK than 4.7.2.
+# preset needs JDK 17+ (this project uses 21).
 
 set -euo pipefail
 
@@ -28,9 +27,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # A godotengine/godot-builds release tag. It becomes part of download URLs and
 # cache paths, so only the release tag shape is accepted (pre-release or
 # -stable; godot-builds publishes stable tags too).
-TRIAL_TAG="${GODOT_TRIAL_TAG:-4.8-beta5}"
+TRIAL_TAG="${GODOT_TRIAL_TAG:-4.9-dev1}"
 if [[ ! "$TRIAL_TAG" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?-((dev|beta|rc)[0-9]+|stable)$ ]]; then
-  echo "GODOT_TRIAL_TAG must look like 4.8-beta5, 4.8-rc1 or 4.8-stable, got: $TRIAL_TAG" >&2
+  echo "GODOT_TRIAL_TAG must look like 4.9-dev1, 4.9-beta1 or 4.9-stable, got: $TRIAL_TAG" >&2
   exit 1
 fi
 TRIAL_REPO="godotengine/godot-builds"
@@ -317,10 +316,10 @@ prepare_seed() {
 }
 
 engine_env() {
-  # Each run gets its own HOME so a beta editor cannot rewrite the stable
+  # Each run gets its own HOME so a trial editor cannot rewrite the stable
   # editor's config. Templates for every version live next to each other
   # under that HOME; Godot selects the subdirectory named by its own build
-  # key, so a 4.7 editor cannot pick up the beta templates as its own.
+  # key, so a 4.8 editor cannot pick up the trial templates as its own.
   local home="$1"
   shift
   mkdir -p "$home/.config" "$home/.cache" "$home/.local/share/godot"
@@ -527,10 +526,10 @@ main() {
   say "cache: $CACHE"
 
   fetch_release "$TRIAL_REPO" "$TRIAL_TAG"
-  local beta_bin beta_key
-  beta_bin="$(install_editor "$TRIAL_TAG")"
-  beta_key="$(install_templates "$TRIAL_TAG")"
-  check_provenance "beta" "$beta_bin" "$beta_key"
+  local trial_bin trial_key
+  trial_bin="$(install_editor "$TRIAL_TAG")"
+  trial_key="$(install_templates "$TRIAL_TAG")"
+  check_provenance "trial" "$trial_bin" "$trial_key"
 
   local stable_bin="" stable_key=""
   if [ "${GODOT_TRIAL_SKIP_STABLE:-}" != "1" ]; then
@@ -554,7 +553,7 @@ main() {
   fi
 
   prepare_seed
-  run_project "beta" "$beta_bin" "$beta_key"
+  run_project "trial" "$trial_bin" "$trial_key"
   if [ -n "$stable_bin" ]; then
     run_project "stable" "$stable_bin" "$stable_key"
   fi

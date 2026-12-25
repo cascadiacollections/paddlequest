@@ -80,12 +80,12 @@ fuzz *gut_args:
     python3 tools/fuzz_tools.py
     godot --headless --fixed-fps 90 -s addons/gut/gut_cmdln.gd -gdir=res://test -gexit -gprefix=fuzz_ {{gut_args}}
 
-# Opt-in Godot trial build (4.8-beta5 unless GODOT_TRIAL_TAG names another
-# godot-builds tag, e.g. a 4.9 pre-release). Downloads that editor and its matching
-# templates into a cache, and does not install them over `godot` on PATH.
-# Editor, CI and exports stay on the pin in build.yml and the devcontainer.
-trial-48:
-    bash tools/godot_48_trial.sh
+# Opt-in Godot trial build (4.9-dev1 unless GODOT_TRIAL_TAG names another
+# godot-builds tag). Downloads that editor and its matching templates into a
+# cache, and does not install them over `godot` on PATH. Editor, CI and
+# exports stay on the pin in build.yml and the devcontainer.
+trial-49:
+    bash tools/godot_49_trial.sh
 
 # Prove the suite can fail by reintroducing the serve-sag bug.
 # Restores via git rather than a temp copy: if this is interrupted mid-run,
