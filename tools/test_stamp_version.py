@@ -54,6 +54,11 @@ class StampTest(unittest.TestCase):
         expected = text.replace(" = 1\n", " = 37\n").replace('"1.0"', '"v2"')
         self.assertEqual(stamp_version.stamp(text, 37, "v2"), expected)
 
+    def test_preserves_inline_comments_on_version_assignments(self) -> None:
+        text = '[preset.0.options]\nversion/code=1 ; build\nversion/name="a;b" ; tag\n'
+        expected = text.replace("=1", "=37").replace("a;b", "v2")
+        self.assertEqual(stamp_version.stamp(text, 37, "v2"), expected)
+
     def test_section_name_in_comment_does_not_select_another_preset(self) -> None:
         android, steam = PRESETS.split("[preset.1]\n")
         steam = steam.replace(

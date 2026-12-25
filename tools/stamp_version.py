@@ -82,13 +82,13 @@ def stamp(text: str, code: int, name: str) -> str:
     # The replacements are functions so that re does not read them as
     # templates: in one, a backslash in the name is a group reference.
     body, n_code = re.subn(
-        r"^([ \t]*version/code[ \t]*=[ \t]*).*$",
+        r"^([ \t]*version/code[ \t]*=[ \t]*)[^;\s]*",
         lambda match: match[1] + str(code),
         body,
         flags=re.M,
     )
     body, n_name = re.subn(
-        r"^([ \t]*version/name[ \t]*=[ \t]*).*$",
+        r'^([ \t]*version/name[ \t]*=[ \t]*)(?:"(?:\\.|[^"\\\n])*"|[^;\n]*)',
         lambda match: match[1] + quoted(name),
         body,
         flags=re.M,
