@@ -66,6 +66,9 @@ jobs:
           # The impact sounds are generated; a hand-edited or stale wav
           # would be an opaque binary again.
           python3 tools/make_sounds.py --check
+          # The launcher icons are generated from icon.svg, and the art has
+          # to stay inside the area launcher masks never clip.
+          python3 tools/test_make_icons.py
           # The embed cursor is a JavaScript string. Run it against a stub
           # document so a broken dot fails here, not on a headset.
           node --version
@@ -75,6 +78,8 @@ jobs:
           python3 tools/test_frame_budget.py
           # The version stamp, which every exported build goes through.
           python3 tools/test_stamp_version.py
+          # The foveation test build, and that this tree is not one.
+          python3 tools/test_foveation_test_build.py
           # The same tools again, on seeded random and broken input. Fixed
           # seeds, a few seconds; a failure prints the command that replays
           # it. The game's half of this is the Fuzz step below, which needs
@@ -338,6 +343,11 @@ jobs:
       - name: Verify the WebView plugin is in the APK
         run: just verify-shim build/paddleball-release.apk
 
+      # Level 2 blacked out a Quest Pro (issue #5) and lives only in the test
+      # build from foveation-test.yml. Read from the APK, not the tree.
+      - name: Verify the APK ships with foveation off
+        run: python3 tools/foveation_test_build.py verify --expect shipping build/paddleball-release.apk
+
       - name: Verify the APK targets Quest
         run: |
           set -euo pipefail
@@ -346,6 +356,12 @@ jobs:
           grep -q "com.oculus.intent.category.VR" <<<"$tree"
           grep -q "questpro" <<<"$tree"
           echo "manifest declares Quest VR entry points"
+
+      - name: Verify the launcher icons are in the APK
+        run: |
+          set -euo pipefail
+          pip install --quiet pillow==12.0.0
+          python3 tools/check_apk_icons.py build/paddleball-release.apk
 
       # Steam Frame runs SteamOS on ARM, so its standalone build is a Linux
       # arm64 binary rather than an APK. It shares the engine and export

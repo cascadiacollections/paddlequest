@@ -156,9 +156,10 @@ config and the sentry file. CI does not install steamcmd and does not log in.
 
 ### Launcher icons
 
-`export_presets.cfg` leaves these empty, so the APK falls back to
-`config/icon` (`icon.svg`). A store listing wants the explicit sizes. The
-planner reports them under `launcher_icons` and does not generate the files.
+`export_presets.cfg` points these at the PNGs in `launcher_icons/`, which
+`tools/make_icons.py` renders from `icon.svg`. After changing the SVG, run
+`just icons` and commit the result; CI fails if they drift. The planner
+reports whether the keys are filled under `launcher_icons`.
 
 | Preset key | Size |
 | --- | --- |
@@ -167,8 +168,11 @@ planner reports them under `launcher_icons` and does not generate the files.
 | `launcher_icons/adaptive_background_432x432` | 432×432 |
 | `launcher_icons/adaptive_monochrome_432x432` | 432×432 |
 
-Fill those in before a Horizon or Steam submission. The GitHub Release can
-go out without them; sideload does not care.
+These are the icons inside the APK. The Horizon listing takes its own 512×512
+icon, uploaded in the dashboard: opaque, with square corners, per Meta's
+[asset guidelines](https://developers.meta.com/horizon/resources/asset-guidelines/).
+Nothing here generates that one. The Steam build is a Linux binary and does
+not use the `launcher_icons` keys.
 
 ## Order of operations, when a real publish is wanted
 
@@ -181,7 +185,7 @@ go out without them; sideload does not care.
    distribution agreement if Meta asks.
 4. Create the Steam app and the arm64 depot, store the Steam secrets, and
    run `steamcmd` locally.
-5. Add the four launcher icons before either store submission.
+5. Upload the 512×512 Horizon listing icon in the dashboard.
 
 Until those exist, the dry-run is the whole channel: it is green, unsigned,
 and it uploads nothing but its own plan.

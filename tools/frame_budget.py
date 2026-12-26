@@ -39,7 +39,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGE = "com.cascadiacollections.paddlequest"
+# The foveation test build installs under its own name; see
+# docs/foveation-test-build.md.
+PACKAGE = (
+    os.environ.get("FRAME_BUDGET_PACKAGE", "").strip()
+    or "com.cascadiacollections.paddlequest"
+)
 OVR_PACKAGE = "com.oculus.ovrmonitormetricsservice"
 OVR_RECEIVER = f"{OVR_PACKAGE}/.SettingsBroadcastReceiver"
 OVR_CSV_DIR = f"/sdcard/Android/data/{OVR_PACKAGE}/files/CapturedMetrics"
