@@ -501,7 +501,7 @@ build with matching templates, and compares sizes with the pin. It does
 not replace `godot` on `PATH`. Production builds stay on 4.8-stable. The
 recorded 4.8 results (beta 2, and 4.8-stable against 4.7.2) are in
 `docs/godot-4.8-beta2-trial.md`; the headset checklist is
-`docs/godot-4.8-beta2-device-trial.md`. The 4.9-dev1 run is in
+`docs/godot-4.8-headset-checklist.md`. The 4.9-dev1 run is in
 `docs/godot-4.9-dev1-trial.md`.
 
 Pushing a tag matching `v*` drafts a GitHub Release with both builds

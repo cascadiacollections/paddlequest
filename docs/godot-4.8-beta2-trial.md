@@ -161,10 +161,10 @@ Log lines that are not script breakages:
 ## What still needs a person
 
 Headless cannot boot a headset. The device checklist is
-`docs/godot-4.8-beta2-device-trial.md`. Install a trial build, not the stable
-CI artifact. This repo has no iOS preset, and the shipped renderer is Mobile,
-so the Compatibility-renderer multiply check and any iOS pass are not things
-this trial could export.
+`docs/godot-4.8-headset-checklist.md`, which now targets 4.8-stable. This
+repo has no iOS preset, and the shipped renderer is Mobile, so the
+Compatibility-renderer multiply check and any iOS pass are not things this
+trial could export.
 
 ## 4.8-stable (11 Dec 2026)
 
@@ -223,4 +223,4 @@ Beta 2 findings, rechecked:
   engines, as before.
 
 Headless still cannot boot a headset. See
-`docs/godot-4.8-beta2-device-trial.md`.
+`docs/godot-4.8-headset-checklist.md`.

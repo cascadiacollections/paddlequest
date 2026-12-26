@@ -175,7 +175,8 @@ the summary means this sample is not that baseline.
 
 ## Steam Frame
 
-`just build-frame` produces the arm64 binary. The commands on this page are
-adb, and Steam Frame does not speak adb. Record the same columns from a
-Frame session when one is running, and write them in the Steam Frame row.
+`just build-frame` produces the arm64 binary. The commands on this page read
+Quest tools and do not apply to it. SteamVR's own recorder does: see step 9
+of [the headset checklist](godot-4.8-headset-checklist.md). Write the same
+columns in the Steam Frame row.
 Until that session exists, the row stays —.
