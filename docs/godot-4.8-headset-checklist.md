@@ -133,9 +133,8 @@ Afterwards, put the game back with `adb install -r build/interp-on.apk`.
 ### 6. Foveation, last (#5)
 
 This uses a separate APK, **Paddle Quest Foveation Test**, which installs beside
-the game. It is added by #72; until that merges, run these commands from that
-pull request's branch. Its `docs/foveation-test-build.md` has the full steps,
-including a prebuilt APK from CI.
+the game. [foveation-test-build.md](foveation-test-build.md) has the full steps,
+including how to get a prebuilt APK from CI.
 
 ```bash
 just deploy-foveation-test     # can be built at your desk beforehand
