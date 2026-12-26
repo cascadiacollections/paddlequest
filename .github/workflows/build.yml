@@ -350,6 +350,12 @@ jobs:
           grep -q "questpro" <<<"$tree"
           echo "manifest declares Quest VR entry points"
 
+      - name: Verify the launcher icons are in the APK
+        run: |
+          set -euo pipefail
+          pip install --quiet pillow==12.0.0
+          python3 tools/check_apk_icons.py build/paddleball-release.apk
+
       # Steam Frame runs SteamOS on ARM, so its standalone build is a Linux
       # arm64 binary rather than an APK. It shares the engine and export
       # templates the Quest build already set up and needs no JDK, SDK or
