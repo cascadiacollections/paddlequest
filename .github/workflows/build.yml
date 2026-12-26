@@ -75,6 +75,8 @@ jobs:
           python3 tools/test_frame_budget.py
           # The version stamp, which every exported build goes through.
           python3 tools/test_stamp_version.py
+          # The foveation test build, and that this tree is not one.
+          python3 tools/test_foveation_test_build.py
           # The same tools again, on seeded random and broken input. Fixed
           # seeds, a few seconds; a failure prints the command that replays
           # it. The game's half of this is the Fuzz step below, which needs
@@ -337,6 +339,11 @@ jobs:
       # Shared with `just verify-shim` so the same check runs locally.
       - name: Verify the WebView plugin is in the APK
         run: just verify-shim build/paddleball-release.apk
+
+      # Level 2 blacked out a Quest Pro (issue #5) and lives only in the test
+      # build from foveation-test.yml. Read from the APK, not the tree.
+      - name: Verify the APK ships with foveation off
+        run: python3 tools/foveation_test_build.py verify --expect shipping build/paddleball-release.apk
 
       - name: Verify the APK targets Quest
         run: |

@@ -431,6 +431,9 @@ baseline is that shipping setting. Steam Frame has
 eye tracking and a different driver stack, so re-test there rather than
 treating the Godot-side path as broken on every headset.
 
+The re-test has its own APK, which installs beside the game and leaves the
+shipping setting alone: [docs/foveation-test-build.md](docs/foveation-test-build.md).
+
 ## The paddle mesh
 
 `assets/paddle.glb` is generated, not hand-modelled - `just paddle` rebuilds it

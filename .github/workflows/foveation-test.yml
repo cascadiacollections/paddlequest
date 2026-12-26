@@ -1,0 +1,151 @@
+name: Foveation test build
+
+# Foveation level 2 as an APK of its own, for the headset re-test in issue #5.
+# Separate from build.yml so nothing here can reach a release: no tag or push
+# trigger, no signing secrets, read-only token, and a different package name.
+# Runs on demand, and on a pull request that changes the build itself.
+# How to install it and what to look for: docs/foveation-test-build.md.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/foveation-test.yml
+      - tools/foveation_test_build.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foveation-test-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.8
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # Full history, because stamp_version.py names the build from it.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # The three caches share their keys with build.yml, so a run after a
+      # build on main downloads nothing.
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}
+
+      - name: Install Godot and export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot
+          curl -fsSL -o /tmp/godot.zip \
+            "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv "$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" "$HOME/godot/godot"
+          chmod +x "$HOME/godot/godot"
+
+          curl -fsSL -o /tmp/templates.tpz \
+            "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q /tmp/templates.tpz -d /tmp/tpl
+          dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dest"
+          mv /tmp/tpl/templates/* "$dest/"
+
+      - name: Add Godot to PATH
+        run: echo "$HOME/godot" >> "$GITHUB_PATH"
+
+      - uses: extractions/setup-just@v4
+
+      - name: Cache the OpenXR vendors addon and GUT
+        id: addons-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            addons/godotopenxrvendors
+            addons/gut
+          key: addons-${{ hashFiles('justfile') }}
+
+      - name: Fetch OpenXR vendors addon
+        if: steps.addons-cache.outputs.cache-hit != 'true'
+        run: just setup
+
+      - name: Cache Gradle
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ env.GODOT_VERSION }}-${{ hashFiles('addons/xr_webview/android/**/*.gradle', 'addons/xr_webview/android/gradle.properties', 'addons/xr_webview/android/gradle/wrapper/gradle-wrapper.properties') }}
+
+      # Always a throwaway key, never the release one.
+      - name: Make a signing key
+        run: |
+          set -euo pipefail
+          mkdir -p ~/keystore
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey \
+            -keypass android -storepass android \
+            -dname "CN=Android Debug,O=Android,C=US" -validity 10000 \
+            -keystore ~/keystore/debug.keystore
+
+      - name: Turn the checkout into the test build
+        run: |
+          set -euo pipefail
+          python3 tools/stamp_version.py
+          python3 tools/foveation_test_build.py apply
+          git diff project.godot export_presets.cfg
+
+      # As in build.yml, the engine can abort on teardown after the work is
+      # done, so these assert on the output rather than the exit code.
+      - name: Import project
+        run: |
+          godot --headless --import || true
+          test -n "$(find .godot/imported -type f 2>/dev/null)" \
+            || { echo "::error::import produced no resources"; exit 1; }
+
+      - name: Export the test APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        run: |
+          set -euo pipefail
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$HOME/keystore/debug.keystore"
+          mkdir -p build
+          just shim
+          godot --headless --install-android-build-template \
+            --export-release "Quest" build/paddleball-foveation-test.apk || true
+          test -s build/paddleball-foveation-test.apk \
+            || { echo "::error::export produced no APK"; exit 1; }
+          ls -lh build/paddleball-foveation-test.apk
+
+      - name: Verify the APK is the test build
+        run: |
+          set -euo pipefail
+          apk=build/paddleball-foveation-test.apk
+          python3 tools/foveation_test_build.py verify --expect test "$apk"
+          just verify-shim "$apk"
+          aapt2="$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort | tail -1)"
+          badging="$("$aapt2" dump badging "$apk")"
+          grep -E "^package:|^application-label:" <<<"$badging"
+          grep -q "package: name='com.cascadiacollections.paddlequest.foveationtest'" <<<"$badging"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: paddlequest-foveation-test-apk
+          path: build/paddleball-foveation-test.apk

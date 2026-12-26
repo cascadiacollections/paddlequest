@@ -6,6 +6,7 @@
 jdk := `mise where java@temurin-21 2>/dev/null || echo "${JAVA_HOME:-}"`
 apk := "build/paddleball.apk"
 apk_release := "build/paddleball-release.apk"
+apk_foveation := "build/paddleball-foveation-test.apk"
 frame_bin := "build/paddlequest.arm64"
 openxr_vendors := "5.1.0-stable"
 gut_version := "9.7.1"
@@ -133,6 +134,7 @@ lint:
     python3 tools/check_cursor_page.py
     python3 tools/test_frame_budget.py
     python3 tools/test_stamp_version.py
+    python3 tools/test_foveation_test_build.py
 
 # Apply the formatters rather than just checking them.
 format:
@@ -183,6 +185,32 @@ build-frame:
 build-frame-debug:
     godot --headless --export-debug "Steam Frame" {{frame_bin}}
     @ls -lh {{frame_bin}}
+
+# --- Foveation test build (issue #5) ----------------------------------
+# Foveation level 2 in an APK of its own, installed beside the game. The
+# shipping setting stays 0: the change is made for the length of the export
+# and reverted on the way out, including if this is interrupted. A release
+# export, so its frame times compare with build-release, but always signed
+# with the local debug key. See docs/foveation-test-build.md.
+build-foveation-test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -n "$(git status --porcelain project.godot export_presets.cfg)" ]; then
+      echo "project.godot or export_presets.cfg has uncommitted changes; commit or stash first"
+      exit 1
+    fi
+    trap 'git checkout -- project.godot export_presets.cfg' EXIT INT TERM
+    python3 tools/foveation_test_build.py apply
+    JAVA_HOME={{jdk}} ANDROID_HOME=$HOME/Android/Sdk \
+      GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$HOME/.local/share/godot/keystores/debug.keystore" \
+      GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey \
+      GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android \
+      godot --headless --export-release "Quest" {{apk_foveation}}
+    python3 tools/foveation_test_build.py verify --expect test {{apk_foveation}}
+    ls -lh {{apk_foveation}}
+
+deploy-foveation-test: build-foveation-test
+    {{adb}} install -r {{apk_foveation}}
 
 install:
     {{adb}} install -r {{apk}}
