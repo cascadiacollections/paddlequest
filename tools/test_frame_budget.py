@@ -530,6 +530,36 @@ class CaptureContractTest(unittest.TestCase):
             )
         )
 
+    def test_inline_comments_on_shipping_settings_are_ignored(self) -> None:
+        commented_shipping = (
+            'renderer/rendering_method="mobile" ; baseline\n'
+            'renderer/rendering_method.mobile="mobile";baseline\n'
+            "openxr/foveation_level=0 ; issue 5\n"
+            "openxr/foveation_dynamic=false;off\n"
+        )
+        self.assertEqual(frame_budget.shipping_warnings(commented_shipping), ())
+
+        commented_non_shipping = (
+            'renderer/rendering_method="forward_plus" ; trial\r\n'
+            'renderer/rendering_method.mobile="gl_compatibility";trial\r\n'
+            "openxr/foveation_level=2 ; issue 5\r\n"
+            "openxr/foveation_dynamic=true;trial\r\n"
+        )
+        warnings = frame_budget.shipping_warnings(commented_non_shipping)
+        self.assertTrue(any("foveation_level=2" in w for w in warnings), warnings)
+        self.assertTrue(any("foveation_dynamic=true" in w for w in warnings), warnings)
+        self.assertTrue(
+            any('renderer/rendering_method is "forward_plus"' in w for w in warnings),
+            warnings,
+        )
+        self.assertTrue(
+            any(
+                'renderer/rendering_method.mobile is "gl_compatibility"' in w
+                for w in warnings
+            ),
+            warnings,
+        )
+
     def test_device_selection(self) -> None:
         listing = textwrap.dedent(
             """
