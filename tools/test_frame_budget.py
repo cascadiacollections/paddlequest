@@ -256,6 +256,24 @@ class SurfaceFlingerTest(unittest.TestCase):
         )
         self.assertIsNone(frame_budget.select_layer("com.oculus.vrshell\n"))
 
+    def test_layer_does_not_match_sibling_package_prefix(self) -> None:
+        test_build = (
+            "SurfaceView[com.cascadiacollections.paddlequest.foveationtest/"
+            "com.godot.game.GodotApp]#0"
+        )
+        shipping = (
+            "SurfaceView[com.cascadiacollections.paddlequest/"
+            "com.godot.game.GodotApp]#0"
+        )
+        listing = f"{test_build}\n{shipping}\n"
+        self.assertEqual(frame_budget.select_layer(listing), shipping)
+        self.assertIsNone(frame_budget.select_layer(f"{test_build}\n"))
+        self.assertIsNone(
+            frame_budget.select_layer(
+                "other.com.cascadiacollections.paddlequest/com.godot.game.GodotApp#0\n"
+            )
+        )
+
 
 class OvrCsvTest(unittest.TestCase):
     def test_explicit_milliseconds_with_short_intervals(self) -> None:

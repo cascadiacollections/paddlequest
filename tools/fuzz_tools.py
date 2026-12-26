@@ -453,10 +453,14 @@ class CaptureFilesFuzz(FuzzCase):
             self.assertEqual(error is None, ready, error)
 
             layer = frame_budget.select_layer(text)
-            if frame_budget.PACKAGE not in text:
+            package_pattern = re.compile(
+                rf"(?<![A-Za-z0-9_.]){re.escape(frame_budget.PACKAGE)}(?![A-Za-z0-9_.])"
+            )
+            if not package_pattern.search(text):
                 self.assertIsNone(layer)
             else:
-                self.assertIn(frame_budget.PACKAGE, layer)
+                self.assertIsNotNone(layer)
+                self.assertRegex(layer, package_pattern)
                 self.assertIn(layer, text)
                 self.assertEqual(layer, layer.strip())
                 # What goes to the device shell is one quoted argument.

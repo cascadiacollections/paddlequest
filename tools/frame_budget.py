@@ -549,12 +549,17 @@ def format_summary(
     return "\n".join(lines) + "\n"
 
 
+def _package_pattern() -> re.Pattern[str]:
+    return re.compile(rf"(?<![A-Za-z0-9_.]){re.escape(PACKAGE)}(?![A-Za-z0-9_.])")
+
+
 def select_layer(list_text: str) -> str | None:
     """Pick the app's SurfaceFlinger layer, preferring a SurfaceView."""
+    pattern = _package_pattern()
     matches = []
     for raw in list_text.splitlines():
         line = raw.strip()
-        if PACKAGE in line:
+        if pattern.search(line):
             matches.append(line)
     if not matches:
         return None
