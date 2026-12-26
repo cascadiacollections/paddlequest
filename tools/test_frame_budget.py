@@ -262,8 +262,7 @@ class SurfaceFlingerTest(unittest.TestCase):
             "com.godot.game.GodotApp]#0"
         )
         shipping = (
-            "SurfaceView[com.cascadiacollections.paddlequest/"
-            "com.godot.game.GodotApp]#0"
+            "SurfaceView[com.cascadiacollections.paddlequest/com.godot.game.GodotApp]#0"
         )
         listing = f"{test_build}\n{shipping}\n"
         self.assertEqual(frame_budget.select_layer(listing), shipping)
