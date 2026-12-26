@@ -128,22 +128,38 @@ video to pause before you start.
 - [ ] Drag off the edge with the trigger held. The status text says
       `last=CANCEL sent`, and the next tap works normally.
 
+Afterwards, put the game back with `adb install -r build/interp-on.apk`.
+
 ### 6. Foveation, last (#5)
 
-Use the separate foveation test build described in #5. Do not edit
-`project.godot` for this: the shipping setting stays 0.
+This uses a separate APK, **Paddle Quest Foveation Test**, which installs beside
+the game. It is added by #72; until that merges, run these commands from that
+pull request's branch. Its `docs/foveation-test-build.md` has the full steps,
+including a prebuilt APK from CI.
 
-- [ ] The log says `OpenXR: foveation=2`. If it says 0, this is the wrong build
-      and the result does not count.
-- [ ] Is there a picture, or a black view with sound still playing? On 4.7.2 a
-      Quest Pro was black. If it is black, stop here and record that.
-- [ ] If there is a picture, check that the edges look acceptable and that the
-      jukebox still shows its video.
-- [ ] If there is a picture, run `just frame-budget` again and compare GPU time
+```bash
+just deploy-foveation-test     # can be built at your desk beforehand
+```
+
+Do not edit `foveation_level` by hand instead. On 4.8, level 2 does nothing
+unless the viewport's VRS mode is XR, so you would see a normal picture with
+foveation off.
+
+Keep `just log` running and open the test build from the headset's library.
+
+- [ ] The log says `OpenXR: foveation=2` and does **not** say
+      `foveated rendering will have no effect`. Otherwise the result does not
+      count, however good the picture looks.
+- [ ] Is there a picture, or a black view with sound and tracking still going?
+      Black is the 4.7.2 bug. Record it and stop here.
+- [ ] If there is a picture, check for blockiness toward the edges of the view,
+      and that the jukebox still shows its video.
+- [ ] If there is a picture, record a rally and compare `ovr.app_gpu_time_ms_avg`
       with step 3. The summary warns that foveation is on; that is expected here.
 
-Afterwards, put the normal build back with
-`adb install -r build/interp-on.apk`, uninstalling first if the signature differs.
+```bash
+FRAME_BUDGET_PACKAGE=com.cascadiacollections.paddlequest.foveationtest just frame-budget
+```
 
 ## Part 2: Steam Frame
 
@@ -198,13 +214,9 @@ named `perfrecording-<appid>-<date>.csv`.
 - [ ] Fill in the Steam Frame row of the README table, including the refresh rate.
 - [ ] Play again with the overlay on and note anything yellow or red.
 
-### 10. Foveation (#5)
-
-Only if there is a Steam Frame build of the foveation test.
-
-- [ ] Is there a picture? The driver is different, so a black view on Quest says
-      nothing about this one.
-- [ ] If there is, record again as in step 9 and compare GPU time.
+Foveation is not tested on Steam Frame in this session. Off Android, Godot turns
+it off while 3D MSAA is on, and this project uses MSAA, so that part of #5 needs
+a different build.
 
 ## Results
 
@@ -221,7 +233,6 @@ Fill this in as you go. An empty cell means not tested.
 | 7 | Launch and vignette, Frame | | | |
 | 8 | Paddle grip | | | |
 | 9 | Frame budget, Frame | | | |
-| 10 | Foveation, Frame | | | |
 
 Then update the README: **Frame pacing** for #2, **Per-device grip offsets** for
 #3, **Measuring it** for #4 and #5, **Comfort** for the vignette, and the
