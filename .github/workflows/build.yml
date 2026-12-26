@@ -66,6 +66,9 @@ jobs:
           # The impact sounds are generated; a hand-edited or stale wav
           # would be an opaque binary again.
           python3 tools/make_sounds.py --check
+          # The launcher icons are generated from icon.svg, and the art has
+          # to stay inside the area launcher masks never clip.
+          python3 tools/test_make_icons.py
           # The embed cursor is a JavaScript string. Run it against a stub
           # document so a broken dot fails here, not on a headset.
           node --version

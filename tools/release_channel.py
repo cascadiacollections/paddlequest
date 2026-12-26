@@ -106,8 +106,8 @@ def launcher_icons(text: str) -> dict:
             else (
                 "launcher_icons/* are empty in export_presets.cfg, so the APK "
                 "falls back to config/icon (icon.svg). A store listing wants "
-                "these four sizes filled in before submission. This plan does "
-                "not generate them."
+                "these four sizes filled in before submission. `just icons` "
+                "generates them."
             )
         ),
     }

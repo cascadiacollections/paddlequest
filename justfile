@@ -61,6 +61,10 @@ paddle:
 sounds:
     python3 tools/make_sounds.py
 
+# Regenerate the Android launcher icons from icon.svg (stdlib only).
+icons:
+    python3 tools/make_icons.py
+
 # Regression suite (GUT), headless.
 test:
     godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://test -gexit -gprefix=test_
@@ -130,6 +134,7 @@ lint:
     ruff check tools/
     ruff format --check tools/
     python3 tools/make_sounds.py --check
+    python3 tools/test_make_icons.py
     python3 tools/check_cursor_page.py
     python3 tools/test_frame_budget.py
     python3 tools/test_stamp_version.py

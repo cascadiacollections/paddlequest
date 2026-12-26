@@ -124,12 +124,12 @@ class ReleaseChannelTest(unittest.TestCase):
         self.assertTrue(plan["launcher_icons"]["explicit"])
         self.assertEqual(plan["launcher_icons"]["empty"], [])
 
-    def test_the_repo_presets_still_have_empty_launcher_icons(self) -> None:
+    def test_the_repo_presets_fill_the_launcher_icons(self) -> None:
         icons = release_channel.launcher_icons(
             (ROOT / "export_presets.cfg").read_text()
         )
-        self.assertFalse(icons["explicit"])
-        self.assertEqual(icons["empty"], list(release_channel.ICON_KEYS))
+        self.assertTrue(icons["explicit"])
+        self.assertEqual(icons["empty"], [])
 
     def test_cli_dry_run_exits_zero_and_writes_a_plan(self) -> None:
         root = _root()
