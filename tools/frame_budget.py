@@ -592,13 +592,18 @@ def device_error(serials: list[str], target: str) -> str | None:
     return "more than one adb device is connected; set ADB_TARGET to the serial"
 
 
+def _last_setting(pattern: str, text: str) -> re.Match[str] | None:
+    matches = list(re.finditer(pattern, text, re.MULTILINE))
+    return matches[-1] if matches else None
+
+
 def shipping_warnings(project_text: str) -> tuple[str, ...]:
     """Flag a local project.godot that is not the shipping renderer."""
     warnings = []
-    foveation = re.search(
+    # Godot's ConfigFile applies the last assignment when a key repeats.
+    foveation = _last_setting(
         r"^[ \t]*openxr/foveation_level[ \t]*=[ \t]*([^\s;]+)[ \t]*(?:;.*)?\r?$",
         project_text,
-        re.MULTILINE,
     )
     if foveation is None:
         warnings.append(
@@ -610,10 +615,9 @@ def shipping_warnings(project_text: str) -> tuple[str, ...]:
             + foveation.group(1)
             + ". The shipping baseline is 0 (level 2 is a black view on a Quest Pro)."
         )
-    dynamic = re.search(
+    dynamic = _last_setting(
         r"^[ \t]*openxr/foveation_dynamic[ \t]*=[ \t]*([^\s;]+)[ \t]*(?:;.*)?\r?$",
         project_text,
-        re.MULTILINE,
     )
     if dynamic is not None and dynamic.group(1) != "false":
         warnings.append(
@@ -622,10 +626,9 @@ def shipping_warnings(project_text: str) -> tuple[str, ...]:
             + ". The shipping baseline is false."
         )
     for key in ("renderer/rendering_method", "renderer/rendering_method.mobile"):
-        method = re.search(
+        method = _last_setting(
             rf'^[ \t]*{re.escape(key)}[ \t]*=[ \t]*"([^"]*)"[ \t]*(?:;.*)?\r?$',
             project_text,
-            re.MULTILINE,
         )
         if method is not None and method.group(1) != "mobile":
             warnings.append(

@@ -495,6 +495,47 @@ class CaptureContractTest(unittest.TestCase):
         self.assertTrue(any("foveation_dynamic=true" in w for w in warnings))
         self.assertTrue(any("gl_compatibility" in w for w in warnings))
 
+    def test_shipping_warnings_use_last_duplicate_assignment(self) -> None:
+        overridden = (
+            "[rendering]\n"
+            'renderer/rendering_method="mobile"\n'
+            'renderer/rendering_method="forward_plus"\n'
+            'renderer/rendering_method.mobile="mobile"\n'
+            'renderer/rendering_method.mobile="gl_compatibility"\n'
+            "[xr]\n"
+            "openxr/foveation_level=0\n"
+            "openxr/foveation_level=2\n"
+            "openxr/foveation_dynamic=false\n"
+            "openxr/foveation_dynamic=true\n"
+        )
+        warnings = frame_budget.shipping_warnings(overridden)
+        self.assertEqual(len(warnings), 4, warnings)
+        self.assertTrue(any("foveation_level=2" in w for w in warnings))
+        self.assertTrue(any("foveation_dynamic=true" in w for w in warnings))
+        self.assertTrue(
+            any('renderer/rendering_method is "forward_plus"' in w for w in warnings)
+        )
+        self.assertTrue(
+            any(
+                'renderer/rendering_method.mobile is "gl_compatibility"' in w
+                for w in warnings
+            )
+        )
+
+        restored = (
+            "[rendering]\n"
+            'renderer/rendering_method="forward_plus"\n'
+            'renderer/rendering_method="mobile"\n'
+            'renderer/rendering_method.mobile="gl_compatibility"\n'
+            'renderer/rendering_method.mobile="mobile"\n'
+            "[xr]\n"
+            "openxr/foveation_level=2\n"
+            "openxr/foveation_level=0\n"
+            "openxr/foveation_dynamic=true\n"
+            "openxr/foveation_dynamic=false\n"
+        )
+        self.assertEqual(frame_budget.shipping_warnings(restored), ())
+
     def test_mobile_renderer_override_and_spaced_assignments_are_flagged(self) -> None:
         mobile_override = (
             'renderer/rendering_method="mobile"\n'
