@@ -484,6 +484,17 @@ class CaptureContractTest(unittest.TestCase):
         warnings = frame_budget.shipping_warnings(text)
         self.assertTrue(any("foveation_level=2" in warning for warning in warnings))
 
+    def test_shipping_warnings_ignore_trailing_comments(self) -> None:
+        project = (
+            'renderer/rendering_method.mobile="gl_compatibility" ; local test\n'
+            "openxr/foveation_level=0; baseline\n"
+            "openxr/foveation_dynamic=true ; local test\n"
+        )
+        warnings = frame_budget.shipping_warnings(project)
+        self.assertEqual(len(warnings), 2, warnings)
+        self.assertTrue(any("foveation_dynamic=true" in w for w in warnings))
+        self.assertTrue(any("gl_compatibility" in w for w in warnings))
+
     def test_mobile_renderer_override_and_spaced_assignments_are_flagged(self) -> None:
         mobile_override = (
             'renderer/rendering_method="mobile"\n'

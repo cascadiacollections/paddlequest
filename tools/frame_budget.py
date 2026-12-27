@@ -596,7 +596,7 @@ def shipping_warnings(project_text: str) -> tuple[str, ...]:
     """Flag a local project.godot that is not the shipping renderer."""
     warnings = []
     foveation = re.search(
-        r"^[ \t]*openxr/foveation_level[ \t]*=[ \t]*(\S+)[ \t]*\r?$",
+        r"^[ \t]*openxr/foveation_level[ \t]*=[ \t]*([^\s;]+)[ \t]*(?:;.*)?\r?$",
         project_text,
         re.MULTILINE,
     )
@@ -611,7 +611,7 @@ def shipping_warnings(project_text: str) -> tuple[str, ...]:
             + ". The shipping baseline is 0 (level 2 is a black view on a Quest Pro)."
         )
     dynamic = re.search(
-        r"^[ \t]*openxr/foveation_dynamic[ \t]*=[ \t]*(\S+)[ \t]*\r?$",
+        r"^[ \t]*openxr/foveation_dynamic[ \t]*=[ \t]*([^\s;]+)[ \t]*(?:;.*)?\r?$",
         project_text,
         re.MULTILINE,
     )
@@ -623,7 +623,7 @@ def shipping_warnings(project_text: str) -> tuple[str, ...]:
         )
     for key in ("renderer/rendering_method", "renderer/rendering_method.mobile"):
         method = re.search(
-            rf'^[ \t]*{re.escape(key)}[ \t]*=[ \t]*"([^"]*)"[ \t]*\r?$',
+            rf'^[ \t]*{re.escape(key)}[ \t]*=[ \t]*"([^"]*)"[ \t]*(?:;.*)?\r?$',
             project_text,
             re.MULTILINE,
         )
