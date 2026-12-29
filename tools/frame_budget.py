@@ -265,7 +265,7 @@ def parse_surfaceflinger(text: str) -> SurfaceFlingerReport:
 
 
 def _normalize_header(header: str) -> str:
-    text = header.strip().lower()
+    text = header.strip().lower().replace("μ", "u").replace("µ", "u")
     timestamp = re.fullmatch(
         r"time(?:stamp)?\s*\(\s*(ms|milliseconds|s|seconds)\s*\)", text
     )
@@ -274,9 +274,19 @@ def _normalize_header(header: str) -> str:
         return f"timestamp_{unit}"
     if re.fullmatch(r"app[ _]+gpu[ _]+time\s*\(\s*(?:ms|milliseconds)\s*\)", text):
         return "app_gpu_time_ms"
-    text = re.sub(r"\(.*?\)", "", text)
-    text = text.replace("μ", "u").replace("µ", "u")
-    text = re.sub(r"[^a-z0-9]+", "_", text).strip("_")
+    if re.fullmatch(r"app[ _]+gpu[ _]+time\s*\(\s*(?:us|microseconds)\s*\)", text):
+        return "app_gpu_time_microseconds"
+    stripped = re.sub(r"\(.*?\)", "", text)
+    if stripped != text:
+        base = re.sub(r"[^a-z0-9]+", "_", stripped).strip("_")
+        # Keep unrecognized units on time/GPU-time headers so they stay unused
+        # rather than silently mapping to microseconds or auto-guessed s/ms.
+        if HEADER_ALIASES.get(base, base) in {
+            "timestamp",
+            "app_gpu_time_microseconds",
+        }:
+            return re.sub(r"[^a-z0-9]+", "_", text).strip("_")
+    text = re.sub(r"[^a-z0-9]+", "_", stripped).strip("_")
     return HEADER_ALIASES.get(text, text)
 
 

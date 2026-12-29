@@ -384,6 +384,38 @@ class OvrCsvTest(unittest.TestCase):
                 self.assertEqual(report.app_gpu_time_ms_worst, 6.0)
                 self.assertNotIn("app_gpu_time_microseconds", report.missing)
 
+    def test_unknown_units_on_time_headers_are_left_unused(self) -> None:
+        for header in (
+            "App GPU Time (s)",
+            "App GPU Time (seconds)",
+            "App GPU Time (ns)",
+            "App GPU Time (ms) (avg)",
+        ):
+            with self.subTest(header=header):
+                report = frame_budget.parse_ovr_csv(f"{header}\n4\n6\n")
+                self.assertIsNone(report.app_gpu_time_ms_avg)
+                self.assertIsNone(report.app_gpu_time_ms_worst)
+                self.assertIn("app_gpu_time_microseconds", report.missing)
+
+        for header in (
+            "Timestamp (us)",
+            "Timestamp (μs)",
+            "Timestamp (ns)",
+        ):
+            with self.subTest(header=header):
+                report = frame_budget.parse_ovr_csv(f"{header}\n0\n1000\n")
+                self.assertIsNone(report.timestamp_span_s)
+
+        for header in (
+            "App GPU Time (us)",
+            "App GPU Time (μs)",
+            "App GPU Time (microseconds)",
+        ):
+            with self.subTest(header=header):
+                report = frame_budget.parse_ovr_csv(f"{header}\n4000\n6000\n")
+                self.assertEqual(report.app_gpu_time_ms_avg, 5.0)
+                self.assertEqual(report.app_gpu_time_ms_worst, 6.0)
+
     def test_display_names_map_and_missing_columns_stay_blank(self) -> None:
         text = textwrap.dedent(
             """\
