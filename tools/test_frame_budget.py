@@ -173,9 +173,7 @@ class SurfaceFlingerTest(unittest.TestCase):
 
     def test_oversized_latency_numbers_do_not_hide_valid_samples(self) -> None:
         huge = "9" * 5_000
-        text = f"{huge}\n1\t{huge}\t1\n" + _dump(
-            PERIOD_90, _presents(PERIOD_90, 3)
-        )
+        text = f"{huge}\n1\t{huge}\t1\n" + _dump(PERIOD_90, _presents(PERIOD_90, 3))
         report = frame_budget.parse_surfaceflinger(text)
         self.assertEqual(report.periods_ns, (PERIOD_90,))
         self.assertEqual(report.frames, 3)
