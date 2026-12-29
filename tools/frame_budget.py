@@ -313,6 +313,11 @@ def _timestamp_span_s(stamps: list[float], *, unit: str | None) -> float | None:
     return total / 1000.0 if unit == "ms" else total
 
 
+def _is_nonblank_row(row: list[str]) -> bool:
+    # csv.reader returns a single field for a whitespace-only line.
+    return len(row) > 1 or bool(row and row[0].strip())
+
+
 def parse_ovr_csv(text: str) -> OvrReport:
     """Read an OVR Metrics Tool CSV.
 
@@ -326,10 +331,7 @@ def parse_ovr_csv(text: str) -> OvrReport:
     # itself, and without it a carriage return on its own is an error.
     reader = csv.reader(io.StringIO(sample, newline=""))
     # Ignore blank records before the header as well as among the data rows.
-    # csv.reader returns a single field for a whitespace-only line.
-    fieldnames = next(
-        (row for row in reader if len(row) > 1 or (row and row[0].strip())), []
-    )
+    fieldnames = next((row for row in reader if _is_nonblank_row(row)), [])
     index: dict[str, int] = {}
     timestamp_unit = None
     gpu_units_per_ms = 1000
@@ -359,7 +361,7 @@ def parse_ovr_csv(text: str) -> OvrReport:
     }
     rows = 0
     for row in reader:
-        if not row:
+        if not _is_nonblank_row(row):
             continue
         rows += 1
         for key, bucket in wanted.items():

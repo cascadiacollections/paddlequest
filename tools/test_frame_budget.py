@@ -359,6 +359,18 @@ class OvrCsvTest(unittest.TestCase):
                 report = frame_budget.parse_ovr_csv(prefix + self.CSV)
                 self.assertEqual(report, expected)
 
+    def test_whitespace_only_data_rows_are_skipped(self) -> None:
+        expected = frame_budget.parse_ovr_csv(self.CSV)
+        header, *rows = self.CSV.splitlines(keepends=True)
+        with_blanks = (
+            header + " \t\r\n" + rows[0] + "   \n" + "".join(rows[1:]) + "\t\n"
+        )
+        self.assertEqual(frame_budget.parse_ovr_csv(with_blanks), expected)
+
+        header_only = frame_budget.parse_ovr_csv(header + " \t\r\n   \n")
+        self.assertEqual(header_only.rows, 0)
+        self.assertEqual(header_only.note, "csv had no data rows")
+
     def test_gpu_time_in_milliseconds(self) -> None:
         for header in (
             "App GPU Time (ms)",
