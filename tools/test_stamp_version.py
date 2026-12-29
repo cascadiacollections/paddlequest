@@ -146,6 +146,24 @@ class StampTest(unittest.TestCase):
             actual = subprocess.check_output(command, cwd=other_dir, env=env, text=True)
         self.assertEqual(actual, expected)
 
+    def test_default_code_ignores_non_ascii_digits(self) -> None:
+        orig_env = os.environ.copy()
+        orig_git = stamp_version._git
+        try:
+            for bad in ("²", "③", "١٢"):
+                with self.subTest(github_run_number=bad):
+                    os.environ["GITHUB_RUN_NUMBER"] = bad
+                    stamp_version._git = lambda *args: "7"
+                    self.assertEqual(stamp_version.default_code(), 7)
+                with self.subTest(git_count=bad):
+                    os.environ.pop("GITHUB_RUN_NUMBER", None)
+                    stamp_version._git = lambda *args, value=bad: value
+                    self.assertEqual(stamp_version.default_code(), 1)
+        finally:
+            os.environ.clear()
+            os.environ.update(orig_env)
+            stamp_version._git = orig_git
+
     def test_lint_and_ci_run_this_file(self) -> None:
         for path in (ROOT / "justfile", ROOT / ".github" / "workflows" / "build.yml"):
             self.assertIn("python3 tools/test_stamp_version.py", path.read_text())

@@ -39,12 +39,21 @@ def _git(*args: str) -> str:
         return ""
 
 
+def _positive_int(text: str) -> int | None:
+    # isdigit() alone also accepts "²" and "③", which int() refuses.
+    if text.isascii() and text.isdigit():
+        value = int(text)
+        if value > 0:
+            return value
+    return None
+
+
 def default_code() -> int:
-    run = os.environ.get("GITHUB_RUN_NUMBER", "").strip()
-    if run.isdigit() and int(run) > 0:
-        return int(run)
-    count = _git("rev-list", "--count", "HEAD")
-    return int(count) if count.isdigit() and int(count) > 0 else 1
+    run = _positive_int(os.environ.get("GITHUB_RUN_NUMBER", "").strip())
+    if run is not None:
+        return run
+    count = _positive_int(_git("rev-list", "--count", "HEAD"))
+    return count if count is not None else 1
 
 
 def default_name() -> str:
