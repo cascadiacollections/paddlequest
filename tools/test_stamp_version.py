@@ -59,6 +59,25 @@ class StampTest(unittest.TestCase):
         expected = text.replace("=1", "=37").replace("a;b", "v2")
         self.assertEqual(stamp_version.stamp(text, 37, "v2"), expected)
 
+        unquoted = "[preset.0.options]\nversion/code=1\nversion/name=1.0   ; tag\n"
+        self.assertEqual(
+            stamp_version.stamp(unquoted, 37, "v2"),
+            '[preset.0.options]\nversion/code=37\nversion/name="v2"   ; tag\n',
+        )
+
+    def test_preserves_crlf_line_endings(self) -> None:
+        crlf = PRESETS.replace("\n", "\r\n")
+        expected = crlf.replace("version/code=1\r\n", "version/code=37\r\n").replace(
+            'version/name="1.0"\r\n', 'version/name="v2"\r\n'
+        )
+        self.assertEqual(stamp_version.stamp(crlf, 37, "v2"), expected)
+
+        unquoted_crlf = "[preset.0.options]\r\nversion/code=1\r\nversion/name=1.0\r\n"
+        self.assertEqual(
+            stamp_version.stamp(unquoted_crlf, 37, "v2"),
+            '[preset.0.options]\r\nversion/code=37\r\nversion/name="v2"\r\n',
+        )
+
     def test_section_name_in_comment_does_not_select_another_preset(self) -> None:
         android, steam = PRESETS.split("[preset.1]\n")
         steam = steam.replace(

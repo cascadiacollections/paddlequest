@@ -70,7 +70,9 @@ def quoted(value: str) -> str:
 
 def stamp(text: str, code: int, name: str) -> str:
     """Rewrite version/code and version/name inside the Android preset only."""
-    header = re.search(rf"^[ \t]*{re.escape(SECTION)}[ \t]*(?:;[^\n]*)?$", text, re.M)
+    header = re.search(
+        rf"^[ \t]*{re.escape(SECTION)}[ \t]*(?:;[^\n]*)?\r?$", text, re.M
+    )
     if header is None:
         sys.exit(f"{SECTION} section not found")
     # Up to the next section header, so a later preset is never touched.
@@ -88,7 +90,8 @@ def stamp(text: str, code: int, name: str) -> str:
         flags=re.M,
     )
     body, n_name = re.subn(
-        r'^([ \t]*version/name[ \t]*=[ \t]*)(?:"(?:\\.|[^"\\\n])*"|[^;\n]*)',
+        r'^([ \t]*version/name[ \t]*=[ \t]*)'
+        r'(?:"(?:\\.|[^"\\\n])*"|[^;\r\n]*?)(?=[ \t]*(?:;|\r?$))',
         lambda match: match[1] + quoted(name),
         body,
         flags=re.M,
