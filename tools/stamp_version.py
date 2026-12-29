@@ -90,7 +90,7 @@ def stamp(text: str, code: int, name: str) -> str:
         flags=re.M,
     )
     body, n_name = re.subn(
-        r'^([ \t]*version/name[ \t]*=[ \t]*)'
+        r"^([ \t]*version/name[ \t]*=[ \t]*)"
         r'(?:"(?:\\.|[^"\\\n])*"|[^;\r\n]*?)(?=[ \t]*(?:;|\r?$))',
         lambda match: match[1] + quoted(name),
         body,
