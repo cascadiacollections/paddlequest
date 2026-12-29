@@ -281,8 +281,8 @@ def _normalize_header(header: str) -> str:
         text,
     ):
         return "app_gpu_time_microseconds"
+    text = text.replace("μ", "u").replace("µ", "u")
     stripped = re.sub(r"\(.*?\)", "", text)
-    stripped = stripped.replace("μ", "u").replace("µ", "u")
     normalized = re.sub(r"[^a-z0-9]+", "_", stripped).strip("_")
     canonical = HEADER_ALIASES.get(normalized, normalized)
     # Keep unknown or conflicting parenthetical units on timestamp and GPU-time
@@ -295,7 +295,6 @@ def _normalize_header(header: str) -> str:
         "app_gpu_time_ms",
         "app_gpu_time_microseconds",
     }:
-        text = text.replace("μ", "u").replace("µ", "u")
         return re.sub(r"[^a-z0-9]+", "_", text).strip("_")
     return canonical
 
