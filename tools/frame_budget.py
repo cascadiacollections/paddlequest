@@ -272,26 +272,32 @@ def _normalize_header(header: str) -> str:
     if timestamp:
         unit = "ms" if timestamp[1].startswith("m") else "s"
         return f"timestamp_{unit}"
-    if re.fullmatch(r"app[ _]+gpu[ _]+time\s*\(\s*(?:ms|milliseconds)\s*\)", text):
+    if re.fullmatch(
+        r"app[^a-z0-9()]+gpu[^a-z0-9()]+time\s*\(\s*(?:ms|milliseconds)\s*\)", text
+    ):
         return "app_gpu_time_ms"
     if re.fullmatch(
-        r"app[ _]+gpu[ _]+time\s*\(\s*(?:us|μs|µs|microseconds)\s*\)", text
-    ):
-        return "app_gpu_time_microseconds"
-    # Keep unknown or conflicting parenthetical units on timestamp and GPU-time
-    # headers so they do not collapse onto aliased units and get mis-scaled.
-    if re.fullmatch(
-        r"(?:time(?:stamp)?(?:[ _]*(?:ms|milliseconds|s|seconds))?"
-        r"|app[ _]+gpu[ _]+time(?:[ _]+(?:us|μs|µs|microseconds|ms|milliseconds))?)"
-        r"\s*\(.*\)",
+        r"app[^a-z0-9()]+gpu[^a-z0-9()]+time\s*\(\s*(?:us|μs|µs|microseconds)\s*\)",
         text,
     ):
+        return "app_gpu_time_microseconds"
+    stripped = re.sub(r"\(.*?\)", "", text)
+    stripped = stripped.replace("μ", "u").replace("µ", "u")
+    normalized = re.sub(r"[^a-z0-9]+", "_", stripped).strip("_")
+    canonical = HEADER_ALIASES.get(normalized, normalized)
+    # Keep unknown or conflicting parenthetical units on timestamp and GPU-time
+    # headers (even with non-space separators like '-' or '.') so they do not
+    # collapse onto aliased units and get mis-scaled.
+    if stripped != text and canonical in {
+        "timestamp",
+        "timestamp_ms",
+        "timestamp_s",
+        "app_gpu_time_ms",
+        "app_gpu_time_microseconds",
+    }:
         text = text.replace("μ", "u").replace("µ", "u")
         return re.sub(r"[^a-z0-9]+", "_", text).strip("_")
-    text = re.sub(r"\(.*?\)", "", text)
-    text = text.replace("μ", "u").replace("µ", "u")
-    text = re.sub(r"[^a-z0-9]+", "_", text).strip("_")
-    return HEADER_ALIASES.get(text, text)
+    return canonical
 
 
 def _float_cell(raw: str | None) -> float | None:

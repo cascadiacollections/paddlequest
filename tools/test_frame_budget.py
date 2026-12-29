@@ -385,6 +385,8 @@ class OvrCsvTest(unittest.TestCase):
         for header in (
             "App GPU Time (ms)",
             "app_gpu_time_ms",
+            "app-gpu-time (ms)",
+            "app.gpu.time (ms)",
             "App GPU Time (milliseconds)",
             "app_gpu_time_milliseconds",
         ):
@@ -417,6 +419,7 @@ class OvrCsvTest(unittest.TestCase):
             "App GPU Time (μs)",
             "App GPU Time (µs)",
             "App GPU Time (microseconds)",
+            "app-gpu-time (us)",
         ):
             with self.subTest(header=header):
                 report = frame_budget.parse_ovr_csv(f"{header}\n4000\n6000\n")
@@ -432,10 +435,19 @@ class OvrCsvTest(unittest.TestCase):
             "app_gpu_time_ms (us)",
             "app_gpu_time_microseconds (ms)",
             "app_gpu_time_milliseconds (us)",
+            "app-gpu-time (ns)",
+            "app-gpu-time-us (ms)",
+            "app-gpu-time-ms (us)",
+            "app.gpu.time (ns)",
             "time_ms (ns)",
+            "time-ms (ns)",
+            "time-s (ms)",
             "timestampms (ns)",
             "timestamp_ms (s)",
+            "timestamp-ms (s)",
             "timestamp_s (ms)",
+            "timestamp-s (ms)",
+            "timestamp.ms (s)",
             "time_s (ns)",
             "time_seconds (ms)",
             "timestamp_milliseconds (s)",
