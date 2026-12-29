@@ -46,7 +46,7 @@ VARIANT_64_BIT = 1 << 16
 
 def _replace_line(text: str, old: str, new: str) -> str:
     """Swap one whole line, and refuse if it is missing or repeated."""
-    pattern = rf"^{re.escape(old)}$"
+    pattern = rf"^{re.escape(old)}(?=\r?$)"
     count = len(re.findall(pattern, text, re.M))
     if count != 1:
         sys.exit(f"expected exactly one line {old!r}, found {count}")
@@ -59,7 +59,10 @@ def patch_project(text: str) -> str:
     text = _replace_line(
         text, "openxr/foveation_level=0", f"openxr/foveation_level={TEST_LEVEL}"
     )
-    return _replace_line(text, "[rendering]", f"[rendering]\n\nvrs/mode={VRS_XR}")
+    newline = "\r\n" if re.search(r"^\[rendering\]\r\n", text, re.M) else "\n"
+    return _replace_line(
+        text, "[rendering]", f"[rendering]{newline}{newline}vrs/mode={VRS_XR}"
+    )
 
 
 def patch_presets(text: str) -> str:
@@ -125,10 +128,14 @@ def main() -> None:
 
     if args.command == "apply":
         # Both patched before either is written, so a refusal changes nothing.
-        project = patch_project(PROJECT.read_text())
-        presets = patch_presets(PRESETS.read_text())
-        PROJECT.write_text(project)
-        PRESETS.write_text(presets)
+        with PROJECT.open(encoding="utf-8", newline="") as project_file:
+            project = patch_project(project_file.read())
+        with PRESETS.open(encoding="utf-8", newline="") as presets_file:
+            presets = patch_presets(presets_file.read())
+        with PROJECT.open("w", encoding="utf-8", newline="") as project_file:
+            project_file.write(project)
+        with PRESETS.open("w", encoding="utf-8", newline="") as presets_file:
+            presets_file.write(presets)
         print(f"foveation test build: level {TEST_LEVEL}, {PACKAGE}")
         return
 

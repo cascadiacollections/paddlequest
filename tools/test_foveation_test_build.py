@@ -3,8 +3,10 @@
 import re
 import struct
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -77,6 +79,43 @@ class FoveationTestBuildTest(unittest.TestCase):
 
     def test_level_2_without_vrs_is_not_a_test_build(self) -> None:
         self.assertEqual(len(build.problems({build.LEVEL_KEY: 2}, "test")), 1)
+
+    def test_patch_and_cli_apply_preserve_crlf_line_endings(self) -> None:
+        project_crlf = PROJECT.replace("\n", "\r\n")
+        presets_crlf = PRESETS.replace("\n", "\r\n")
+        patched_project = build.patch_project(project_crlf)
+        self.assertIn("\r\n[rendering]\r\n\r\nvrs/mode=2\r\n", patched_project)
+        self.assertEqual(
+            patched_project.replace("\r\n\r\nvrs/mode=2", "", 1).replace(
+                "openxr/foveation_level=2", "openxr/foveation_level=0"
+            ),
+            project_crlf,
+        )
+        patched_presets = build.patch_presets(presets_crlf)
+        self.assertEqual(
+            patched_presets.replace(build.PACKAGE, frame_budget.PACKAGE).replace(
+                build.LABEL, "Paddle Quest"
+            ),
+            presets_crlf,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            project_path = Path(tmp) / "project.godot"
+            presets_path = Path(tmp) / "export_presets.cfg"
+            project_path.write_bytes(project_crlf.encode("utf-8"))
+            presets_path.write_bytes(presets_crlf.encode("utf-8"))
+            with (
+                mock.patch.object(build, "PROJECT", project_path),
+                mock.patch.object(build, "PRESETS", presets_path),
+                mock.patch.object(sys, "argv", ["foveation_test_build.py", "apply"]),
+            ):
+                build.main()
+            self.assertEqual(
+                project_path.read_bytes().decode("utf-8"), patched_project
+            )
+            self.assertEqual(
+                presets_path.read_bytes().decode("utf-8"), patched_presets
+            )
 
 
 if __name__ == "__main__":
