@@ -155,10 +155,12 @@ class SurfaceFlingerTest(unittest.TestCase):
         self,
     ) -> None:
         huge = "9" * 400
+        past_str_limit = "9" * 5000
         text = (
             _dump(PERIOD_90, _presents(PERIOD_90, 3))
             + f"{frame_budget.INT64_MAX}\n"
             + f"{huge}\n"
+            + f"{past_str_limit}\n"
         )
         report = frame_budget.parse_surfaceflinger(text)
         self.assertEqual(report.samples, 1)
@@ -166,7 +168,7 @@ class SurfaceFlingerTest(unittest.TestCase):
         self.assertAlmostEqual(report.refresh_hz, 90.0, places=2)
         self.assertEqual(report.dropped_frames, 0)
 
-        only_huge = frame_budget.parse_surfaceflinger(f"{huge}\n")
+        only_huge = frame_budget.parse_surfaceflinger(f"{huge}\n{past_str_limit}\n")
         self.assertEqual(only_huge.samples, 0)
         self.assertIsNone(only_huge.refresh_hz)
         self.assertEqual(only_huge.note, "no refresh period in the dump")

@@ -214,7 +214,11 @@ def parse_surfaceflinger(text: str) -> SurfaceFlingerReport:
         parts = line.split()
         if not parts or not all(_is_digits(part) for part in parts):
             continue
-        numbers = [int(part) for part in parts]
+        try:
+            numbers = [int(part) for part in parts]
+        except ValueError:
+            # Python 3.11+ refuses digit strings past int_max_str_digits (4300).
+            continue
         if len(numbers) == 1:
             if 0 < numbers[0] < INT64_MAX:
                 periods.append(numbers[0])
