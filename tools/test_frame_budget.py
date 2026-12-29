@@ -595,6 +595,53 @@ class CaptureContractTest(unittest.TestCase):
         )
         self.assertEqual(frame_budget.shipping_warnings(restored), ())
 
+    def test_shipping_warnings_scope_settings_to_their_sections(self) -> None:
+        # Unrelated sections must neither mask non-shipping values nor trigger
+        # false warnings for [xr] / [rendering] settings.
+        masked = (
+            "[rendering]\n"
+            'renderer/rendering_method="forward_plus"\n'
+            'renderer/rendering_method.mobile="gl_compatibility"\n'
+            "[xr]\n"
+            "openxr/foveation_level=2\n"
+            "openxr/foveation_dynamic=true\n"
+            "[other]\n"
+            'renderer/rendering_method="mobile"\n'
+            'renderer/rendering_method.mobile="mobile"\n'
+            "openxr/foveation_level=0\n"
+            "openxr/foveation_dynamic=false\n"
+        )
+        masked_warnings = frame_budget.shipping_warnings(masked)
+        self.assertEqual(len(masked_warnings), 4, masked_warnings)
+        self.assertTrue(any("foveation_level=2" in w for w in masked_warnings))
+        self.assertTrue(any("foveation_dynamic=true" in w for w in masked_warnings))
+        self.assertTrue(
+            any(
+                'renderer/rendering_method is "forward_plus"' in w
+                for w in masked_warnings
+            )
+        )
+        self.assertTrue(
+            any(
+                'renderer/rendering_method.mobile is "gl_compatibility"' in w
+                for w in masked_warnings
+            )
+        )
+
+        unrelated = (
+            "[rendering]\n"
+            'renderer/rendering_method="mobile"\n'
+            'renderer/rendering_method.mobile="mobile"\n'
+            "[xr]\n"
+            "openxr/foveation_level=0\n"
+            "openxr/foveation_dynamic=false\n"
+            "[other]\n"
+            'renderer/rendering_method="forward_plus"\n'
+            "openxr/foveation_level=2\n"
+            "openxr/foveation_dynamic=true\n"
+        )
+        self.assertEqual(frame_budget.shipping_warnings(unrelated), ())
+
     def test_mobile_renderer_override_and_spaced_assignments_are_flagged(self) -> None:
         mobile_override = (
             'renderer/rendering_method="mobile"\n'

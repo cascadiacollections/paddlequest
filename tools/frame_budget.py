@@ -611,13 +611,34 @@ def _last_setting(pattern: str, text: str) -> re.Match[str] | None:
     return matches[-1] if matches else None
 
 
+def _section_text(project_text: str, section: str) -> str:
+    """Return the combined body of `section`, or `project_text` if headerless."""
+    headers = list(
+        re.finditer(
+            r"^[ \t]*\[([^\[\]\r\n]+)\][ \t]*(?:;.*)?\r?$", project_text, re.MULTILINE
+        )
+    )
+    if not headers:
+        return project_text
+    chunks: list[str] = []
+    for idx, header in enumerate(headers):
+        if header.group(1).strip() != section:
+            continue
+        start = header.end()
+        end = headers[idx + 1].start() if idx + 1 < len(headers) else len(project_text)
+        chunks.append(project_text[start:end])
+    return "\n".join(chunks)
+
+
 def shipping_warnings(project_text: str) -> tuple[str, ...]:
     """Flag a local project.godot that is not the shipping renderer."""
     warnings = []
+    xr_text = _section_text(project_text, "xr")
+    rendering_text = _section_text(project_text, "rendering")
     # Godot's ConfigFile applies the last assignment when a key repeats.
     foveation = _last_setting(
         r"^[ \t]*openxr/foveation_level[ \t]*=[ \t]*([^\s;]+)[ \t]*(?:;.*)?\r?$",
-        project_text,
+        xr_text,
     )
     if foveation is None:
         warnings.append(
@@ -631,7 +652,7 @@ def shipping_warnings(project_text: str) -> tuple[str, ...]:
         )
     dynamic = _last_setting(
         r"^[ \t]*openxr/foveation_dynamic[ \t]*=[ \t]*([^\s;]+)[ \t]*(?:;.*)?\r?$",
-        project_text,
+        xr_text,
     )
     if dynamic is not None and dynamic.group(1) != "false":
         warnings.append(
@@ -642,7 +663,7 @@ def shipping_warnings(project_text: str) -> tuple[str, ...]:
     for key in ("renderer/rendering_method", "renderer/rendering_method.mobile"):
         method = _last_setting(
             rf'^[ \t]*{re.escape(key)}[ \t]*=[ \t]*"([^"]*)"[ \t]*(?:;.*)?\r?$',
-            project_text,
+            rendering_text,
         )
         if method is not None and method.group(1) != "mobile":
             warnings.append(
