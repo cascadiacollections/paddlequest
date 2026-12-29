@@ -110,12 +110,8 @@ class FoveationTestBuildTest(unittest.TestCase):
                 mock.patch.object(sys, "argv", ["foveation_test_build.py", "apply"]),
             ):
                 build.main()
-            self.assertEqual(
-                project_path.read_bytes().decode("utf-8"), patched_project
-            )
-            self.assertEqual(
-                presets_path.read_bytes().decode("utf-8"), patched_presets
-            )
+            self.assertEqual(project_path.read_bytes().decode("utf-8"), patched_project)
+            self.assertEqual(presets_path.read_bytes().decode("utf-8"), patched_presets)
 
 
 if __name__ == "__main__":
