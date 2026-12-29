@@ -326,7 +326,10 @@ def parse_ovr_csv(text: str) -> OvrReport:
     # itself, and without it a carriage return on its own is an error.
     reader = csv.reader(io.StringIO(sample, newline=""))
     # Ignore blank records before the header as well as among the data rows.
-    fieldnames = next((row for row in reader if row), [])
+    # csv.reader returns a single field for a whitespace-only line.
+    fieldnames = next(
+        (row for row in reader if len(row) > 1 or (row and row[0].strip())), []
+    )
     index: dict[str, int] = {}
     timestamp_unit = None
     gpu_units_per_ms = 1000

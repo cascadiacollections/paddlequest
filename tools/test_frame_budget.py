@@ -354,7 +354,7 @@ class OvrCsvTest(unittest.TestCase):
 
     def test_blank_records_before_the_header_do_not_hide_metrics(self) -> None:
         expected = frame_budget.parse_ovr_csv(self.CSV)
-        for prefix in ("\n\n", "\ufeff\r\n\r\n"):
+        for prefix in ("\n\n", "\ufeff\r\n\r\n", " \t\r\n"):
             with self.subTest(prefix=prefix):
                 report = frame_budget.parse_ovr_csv(prefix + self.CSV)
                 self.assertEqual(report, expected)
