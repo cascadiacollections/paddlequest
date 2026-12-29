@@ -394,6 +394,36 @@ class OvrCsvTest(unittest.TestCase):
                 self.assertEqual(report.app_gpu_time_ms_worst, 6.0)
                 self.assertNotIn("app_gpu_time_microseconds", report.missing)
 
+    def test_unknown_units_on_gpu_time_and_timestamp_are_not_misread(self) -> None:
+        for header in (
+            "App GPU Time (s)",
+            "App GPU Time (seconds)",
+            "App GPU Time (ns)",
+            "App GPU Time (nanoseconds)",
+            "Timestamp (us)",
+            "Timestamp (ns)",
+            "Time (us)",
+            "Time (ns)",
+        ):
+            with self.subTest(header=header):
+                report = frame_budget.parse_ovr_csv(f"{header}\n0\n5000\n")
+                self.assertIsNone(report.app_gpu_time_ms_avg)
+                self.assertIsNone(report.app_gpu_time_ms_worst)
+                self.assertIsNone(report.timestamp_span_s)
+                self.assertIn("app_gpu_time_microseconds", report.missing)
+
+        for header in (
+            "App GPU Time (us)",
+            "App GPU Time (μs)",
+            "App GPU Time (µs)",
+            "App GPU Time (microseconds)",
+        ):
+            with self.subTest(header=header):
+                report = frame_budget.parse_ovr_csv(f"{header}\n4000\n6000\n")
+                self.assertEqual(report.app_gpu_time_ms_avg, 5.0)
+                self.assertEqual(report.app_gpu_time_ms_worst, 6.0)
+                self.assertNotIn("app_gpu_time_microseconds", report.missing)
+
     def test_display_names_map_and_missing_columns_stay_blank(self) -> None:
         text = textwrap.dedent(
             """\

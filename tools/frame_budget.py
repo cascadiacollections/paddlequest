@@ -274,6 +274,15 @@ def _normalize_header(header: str) -> str:
         return f"timestamp_{unit}"
     if re.fullmatch(r"app[ _]+gpu[ _]+time\s*\(\s*(?:ms|milliseconds)\s*\)", text):
         return "app_gpu_time_ms"
+    if re.fullmatch(
+        r"app[ _]+gpu[ _]+time\s*\(\s*(?:us|μs|µs|microseconds)\s*\)", text
+    ):
+        return "app_gpu_time_microseconds"
+    # Keep unknown parenthetical units on timestamp and GPU-time headers so they
+    # do not collapse onto unlabeled aliases and get silently mis-scaled.
+    if re.fullmatch(r"(?:time(?:stamp)?|app[ _]+gpu[ _]+time)\s*\(.*\)", text):
+        text = text.replace("μ", "u").replace("µ", "u")
+        return re.sub(r"[^a-z0-9]+", "_", text).strip("_")
     text = re.sub(r"\(.*?\)", "", text)
     text = text.replace("μ", "u").replace("µ", "u")
     text = re.sub(r"[^a-z0-9]+", "_", text).strip("_")
