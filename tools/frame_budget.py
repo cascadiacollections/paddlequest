@@ -212,19 +212,20 @@ def parse_surfaceflinger(text: str) -> SurfaceFlingerReport:
         if not line or line.startswith("#"):
             continue
         parts = line.split()
-        if not parts or not all(_is_digits(part) for part in parts):
+        if len(parts) not in (1, 3) or not all(_is_digits(part) for part in parts):
             continue
-        numbers = [int(part) for part in parts]
-        if len(numbers) == 1:
-            if 0 < numbers[0] < INT64_MAX:
-                periods.append(numbers[0])
+        # Only the period or actual-present timestamp is used. Bound its
+        # decimal length before int() so a malformed line can't abort the dump.
+        digits = (parts[0] if len(parts) == 1 else parts[1]).lstrip("0")
+        if not digits or len(digits) > 19:  # INT64_MAX has 19 digits.
             continue
-        if len(numbers) != 3:
+        value = int(digits)
+        if value >= INT64_MAX:
             continue
-        actual = numbers[1]
-        if actual <= 0 or actual >= INT64_MAX:
-            continue
-        frames[actual] = None
+        if len(parts) == 1:
+            periods.append(value)
+        else:
+            frames[value] = None
 
     presents = sorted(frames)
     deltas = [cur - prev for prev, cur in zip(presents, presents[1:]) if cur > prev]

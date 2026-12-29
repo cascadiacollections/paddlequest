@@ -171,6 +171,16 @@ class SurfaceFlingerTest(unittest.TestCase):
         self.assertIsNone(only_huge.refresh_hz)
         self.assertEqual(only_huge.note, "no refresh period in the dump")
 
+    def test_oversized_latency_numbers_do_not_hide_valid_samples(self) -> None:
+        huge = "9" * 5_000
+        text = f"{huge}\n1\t{huge}\t1\n" + _dump(
+            PERIOD_90, _presents(PERIOD_90, 3)
+        )
+        report = frame_budget.parse_surfaceflinger(text)
+        self.assertEqual(report.periods_ns, (PERIOD_90,))
+        self.assertEqual(report.frames, 3)
+        self.assertEqual(report.dropped_frames, 0)
+
     def test_newest_csv_timeout_preserves_surfaceflinger_summary(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
