@@ -184,10 +184,7 @@ class Godot49TrialTest(unittest.TestCase):
             self.assertIn("== stable pin: 4.8", combined)
 
     def test_fetch_release_accepts_crlf_and_binary_mode_checksums(self) -> None:
-        sums = (
-            "{editor_sha} *{editor_name}\r\n"
-            "{templates_sha}  {templates_name}\r\n"
-        )
+        sums = "{editor_sha} *{editor_name}\r\n{templates_sha}  {templates_name}\r\n"
         result = _run_fetch_release(sums)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -201,18 +198,12 @@ class Godot49TrialTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_fetch_release_rejects_mismatched_digest(self) -> None:
-        sums = (
-            f"{'0' * 128}  {{editor_name}}\n"
-            "{templates_sha}  {templates_name}\n"
-        )
+        sums = f"{'0' * 128}  {{editor_name}}\n{{templates_sha}}  {{templates_name}}\n"
         result = _run_fetch_release(sums)
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_fetch_release_rejects_trailing_tokens_on_checksum_line(self) -> None:
-        sums = (
-            "{editor_sha}  {editor_name} extra\n"
-            "{templates_sha}  {templates_name}\n"
-        )
+        sums = "{editor_sha}  {editor_name} extra\n{templates_sha}  {templates_name}\n"
         result = _run_fetch_release(sums)
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
 
