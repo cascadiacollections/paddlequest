@@ -24,6 +24,8 @@
 set -euo pipefail
 # Ignore an inherited CDPATH when resolving the repository root.
 unset CDPATH
+# Ignore inherited Info-ZIP defaults when extracting archives or reading entries.
+unset UNZIP UNZIPOPT
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # A godotengine/godot-builds release tag. It becomes part of download URLs and

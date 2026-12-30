@@ -5,6 +5,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -215,6 +216,96 @@ class Godot49TrialTest(unittest.TestCase):
         )
         result = _run_fetch_release(sums)
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_ignores_inherited_unzip_env_defaults(self) -> None:
+        tag = "4.9-dev1"
+        editor_name = f"Godot_v{tag}_linux.x86_64"
+        editor_zip_name = f"{editor_name}.zip"
+        templates_zip_name = f"Godot_v{tag}_export_templates.tpz"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            src = root / "src"
+            fake_bin = root / "bin"
+            (repo / "tools").mkdir(parents=True)
+            (repo / ".github" / "workflows").mkdir(parents=True)
+            (repo / ".devcontainer").mkdir(parents=True)
+            src.mkdir()
+            fake_bin.mkdir()
+
+            (repo / "tools" / "godot_49_trial.sh").write_text(
+                SCRIPT.read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            (repo / ".github" / "workflows" / "build.yml").write_text(
+                "env:\n  GODOT_VERSION: 4.8\n", encoding="utf-8"
+            )
+            (repo / ".devcontainer" / "Dockerfile").write_text(
+                "ARG GODOT_VERSION=4.8\n", encoding="utf-8"
+            )
+
+            editor_zip = src / editor_zip_name
+            with zipfile.ZipFile(editor_zip, "w") as zf:
+                zf.writestr(editor_name, "#!/bin/sh\necho fake\n")
+            templates_zip = src / templates_zip_name
+            with zipfile.ZipFile(templates_zip, "w") as zf:
+                zf.writestr("templates/version.txt", "4.9.dev1\n")
+
+            sums = (
+                f"{hashlib.sha512(editor_zip.read_bytes()).hexdigest()}  {editor_zip_name}\n"
+                f"{hashlib.sha512(templates_zip.read_bytes()).hexdigest()}  {templates_zip_name}\n"
+            )
+            (src / "SHA512-SUMS.txt").write_text(sums, encoding="utf-8")
+
+            fake_curl = fake_bin / "curl"
+            fake_curl.write_text(
+                f"""#!/usr/bin/env bash
+set -euo pipefail
+out=""
+url=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -o) out="$2"; shift 2 ;;
+    *) url="$1"; shift ;;
+  esac
+done
+case "$url" in
+  */SHA512-SUMS.txt) cp "{src}/SHA512-SUMS.txt" "$out" ;;
+  */{editor_zip_name}) cp "{editor_zip}" "$out" ;;
+  */{templates_zip_name}) cp "{templates_zip}" "$out" ;;
+  *) exit 22 ;;
+esac
+""",
+                encoding="utf-8",
+            )
+            fake_curl.chmod(0o755)
+
+            for var, val in (("UNZIP", "-Z"), ("UNZIPOPT", "-l")):
+                with self.subTest(env_var=var):
+                    cache = root / f"cache-{var}"
+                    env = os.environ.copy()
+                    env[var] = val
+                    env["JAVA_HOME"] = str(root / "java")
+                    env["GODOT_TRIAL_CACHE"] = str(cache)
+                    env["GODOT_TRIAL_SKIP_STABLE"] = "1"
+                    env["GODOT_TRIAL_SKIP_ANDROID"] = "1"
+                    env["PATH"] = f"{fake_bin}:{env.get('PATH', '')}"
+
+                    subprocess.run(
+                        ["bash", "tools/godot_49_trial.sh"],
+                        cwd=repo,
+                        env=env,
+                        check=False,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertTrue(
+                        (cache / "editors" / tag / "godot").is_file(),
+                        f"editor was not extracted with {var}={val}",
+                    )
+                    self.assertTrue(
+                        (cache / "export_templates" / "4.9.dev1" / "version.txt").is_file(),
+                        f"templates were not extracted with {var}={val}",
+                    )
 
 
 if __name__ == "__main__":
