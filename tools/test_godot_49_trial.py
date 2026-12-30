@@ -1,5 +1,6 @@
 """Regression tests for tools/godot_49_trial.sh."""
 
+import hashlib
 import os
 import subprocess
 import tempfile
@@ -10,13 +11,53 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "tools" / "godot_49_trial.sh"
 
 
-def _extract_run_project() -> str:
+def _extract_function(name: str) -> str:
     lines = SCRIPT.read_text(encoding="utf-8").splitlines(keepends=True)
     start = next(
-        idx for idx, line in enumerate(lines) if line.startswith("run_project() {")
+        idx for idx, line in enumerate(lines) if line.startswith(f"{name}() {{")
     )
     end = next(idx for idx in range(start + 1, len(lines)) if lines[idx] == "}\n")
     return "".join(lines[start : end + 1])
+
+
+def _extract_run_project() -> str:
+    return _extract_function("run_project")
+
+
+def _run_fetch_release(sums_text: str) -> subprocess.CompletedProcess[str]:
+    function_src = _extract_function("fetch_release")
+    tag = "4.9-dev1"
+    with tempfile.TemporaryDirectory() as tmp:
+        downloads = Path(tmp) / "downloads"
+        downloads.mkdir()
+        editor_name = f"Godot_v{tag}_linux.x86_64.zip"
+        templates_name = f"Godot_v{tag}_export_templates.tpz"
+        decoy_name = "Godot_v4x9-dev1_linux_x86_64.zip"
+        (downloads / editor_name).write_bytes(b"editor-bytes")
+        (downloads / decoy_name).write_bytes(b"editor-bytes")
+        (downloads / templates_name).write_bytes(b"templates-bytes")
+        editor_sha = hashlib.sha512(b"editor-bytes").hexdigest()
+        templates_sha = hashlib.sha512(b"templates-bytes").hexdigest()
+        rendered = sums_text.format(
+            editor_sha=editor_sha,
+            editor_name=editor_name,
+            templates_sha=templates_sha,
+            templates_name=templates_name,
+        )
+        (downloads / f"SHA512-SUMS-{tag}.txt").write_bytes(rendered.encode("utf-8"))
+        harness = f"""\
+set -euo pipefail
+DOWNLOADS="{downloads}"
+say() {{ :; }}
+{function_src}
+fetch_release godotengine/godot-builds "{tag}"
+"""
+        return subprocess.run(
+            ["bash", "-c", harness],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
 
 
 def _run_import_check(file_count: int | None) -> subprocess.CompletedProcess[str]:
@@ -141,6 +182,39 @@ class Godot49TrialTest(unittest.TestCase):
             combined = result.stdout + result.stderr
             self.assertNotIn(str(trap), combined)
             self.assertIn("== stable pin: 4.8", combined)
+
+    def test_fetch_release_accepts_crlf_and_binary_mode_checksums(self) -> None:
+        sums = (
+            "{editor_sha} *{editor_name}\r\n"
+            "{templates_sha}  {templates_name}\r\n"
+        )
+        result = _run_fetch_release(sums)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_fetch_release_matches_exact_filename_without_regex_wildcards(self) -> None:
+        # Replace dots with 'x' so an unescaped regex would match the decoy line.
+        sums = (
+            "{editor_sha}  Godot_v4x9-dev1_linux_x86_64.zip\n"
+            "{templates_sha}  {templates_name}\n"
+        )
+        result = _run_fetch_release(sums)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_fetch_release_rejects_mismatched_digest(self) -> None:
+        sums = (
+            f"{'0' * 128}  {{editor_name}}\n"
+            "{templates_sha}  {templates_name}\n"
+        )
+        result = _run_fetch_release(sums)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_fetch_release_rejects_trailing_tokens_on_checksum_line(self) -> None:
+        sums = (
+            "{editor_sha}  {editor_name} extra\n"
+            "{templates_sha}  {templates_name}\n"
+        )
+        result = _run_fetch_release(sums)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

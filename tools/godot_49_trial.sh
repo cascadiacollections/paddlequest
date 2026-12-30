@@ -93,7 +93,22 @@ fetch_release() {
     fi
     (
       cd "$DOWNLOADS"
-      grep -E "[[:space:]]${name}$" "$sums" | sha512sum -c -
+      # Strip CRLF, allow binary-mode "*" prefix, and match the literal filename
+      # instead of interpolating dots into a grep -E regex.
+      tr -d '\r' <"$sums" | awk -v name="$name" '
+        {
+          file = $2
+          sub(/^\*/, "", file)
+          if (NF == 2 && $1 ~ /^[0-9A-Fa-f]{128}$/ && file == name) {
+            print tolower($1) "  " name
+            found = 1
+            exit
+          }
+        }
+        END {
+          if (!found) exit 1
+        }
+      ' | sha512sum -c -
     )
   done
 }
