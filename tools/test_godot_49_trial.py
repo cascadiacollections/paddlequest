@@ -1,5 +1,6 @@
 """Regression tests for tools/godot_49_trial.sh."""
 
+import os
 import subprocess
 import tempfile
 import unittest
@@ -99,6 +100,47 @@ class Godot49TrialTest(unittest.TestCase):
         result = _run_import_check(None)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("trial import produced no resources", result.stdout)
+
+    def test_ignores_inherited_cdpath(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            trap = root / "trap"
+            fake_bin = root / "bin"
+            (repo / "tools").mkdir(parents=True)
+            (repo / ".github" / "workflows").mkdir(parents=True)
+            (repo / ".devcontainer").mkdir(parents=True)
+            (trap / "tools").mkdir(parents=True)
+            fake_bin.mkdir(parents=True)
+            script = repo / "tools" / "godot_49_trial.sh"
+            script.write_text(SCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
+            (repo / ".github" / "workflows" / "build.yml").write_text(
+                "env:\n  GODOT_VERSION: 4.8\n", encoding="utf-8"
+            )
+            (repo / ".devcontainer" / "Dockerfile").write_text(
+                "ARG GODOT_VERSION=4.8\n", encoding="utf-8"
+            )
+            fake_curl = fake_bin / "curl"
+            fake_curl.write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8")
+            fake_curl.chmod(0o755)
+
+            env = os.environ.copy()
+            env["CDPATH"] = str(trap)
+            env["JAVA_HOME"] = str(root / "java")
+            env["GODOT_TRIAL_CACHE"] = str(root / "cache")
+            env["PATH"] = f"{fake_bin}:{env.get('PATH', '')}"
+
+            result = subprocess.run(
+                ["bash", "tools/godot_49_trial.sh"],
+                cwd=repo,
+                env=env,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            combined = result.stdout + result.stderr
+            self.assertNotIn(str(trap), combined)
+            self.assertIn("== stable pin: 4.8", combined)
 
 
 if __name__ == "__main__":

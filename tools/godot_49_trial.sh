@@ -22,6 +22,8 @@
 # preset needs JDK 17+ (this project uses 21).
 
 set -euo pipefail
+# Ignore an inherited CDPATH when resolving the repository root.
+unset CDPATH
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # A godotengine/godot-builds release tag. It becomes part of download URLs and
