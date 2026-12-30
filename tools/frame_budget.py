@@ -678,6 +678,16 @@ def shipping_warnings(project_text: str) -> tuple[str, ...]:
             + dynamic.group(1)
             + ". The shipping baseline is false."
         )
+    vrs = _last_setting(
+        r"^[ \t]*vrs/mode[ \t]*=[ \t]*([^\s;]+)[ \t]*(?:;.*)?\r?$",
+        rendering_text,
+    )
+    if vrs is not None and vrs.group(1) != "0":
+        warnings.append(
+            "project.godot has rendering/vrs/mode="
+            + vrs.group(1)
+            + ". The shipping baseline has VRS disabled (0)."
+        )
     for key in ("renderer/rendering_method", "renderer/rendering_method.mobile"):
         method = _last_setting(
             rf'^[ \t]*{re.escape(key)}[ \t]*=[ \t]*"([^"]*)"[ \t]*(?:;.*)?\r?$',

@@ -641,6 +641,25 @@ class CaptureContractTest(unittest.TestCase):
         warnings = frame_budget.shipping_warnings(text)
         self.assertTrue(any("foveation_level=2" in warning for warning in warnings))
 
+    def test_shipping_warnings_flag_nondefault_vrs_mode(self) -> None:
+        project = (
+            "[xr]\r\n"
+            "openxr/foveation_level=0\r\n"
+            "[rendering]\r\n"
+            'renderer/rendering_method="mobile"\r\n'
+        )
+        test_mode = "vrs/mode = 2 ; XR test\r\n"
+        disabled_mode = "vrs/mode=0\r\n"
+        warnings = frame_budget.shipping_warnings(project + disabled_mode + test_mode)
+        self.assertEqual(len(warnings), 1, warnings)
+        self.assertIn("vrs/mode=2", warnings[0])
+        self.assertEqual(
+            frame_budget.shipping_warnings(project + test_mode + disabled_mode), ()
+        )
+        self.assertEqual(
+            frame_budget.shipping_warnings(project + "[unrelated]\r\n" + test_mode), ()
+        )
+
     def test_shipping_warnings_ignore_trailing_comments(self) -> None:
         project = (
             'renderer/rendering_method.mobile="gl_compatibility" ; local test\n'
