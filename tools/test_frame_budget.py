@@ -7,6 +7,7 @@ not a Quest or Steam Frame measurement, and nothing here writes the README.
 import contextlib
 import io
 import math
+import os
 import subprocess
 import sys
 import tempfile
@@ -877,6 +878,23 @@ class CaptureContractTest(unittest.TestCase):
         self.assertIn("frame-budget seconds=", text)
         self.assertIn("tools/frame_budget.py capture --seconds", text)
         self.assertIn("frame-budget-commands:", text)
+
+    def test_pidof_quotes_package_from_env(self) -> None:
+        env = dict(os.environ, FRAME_BUDGET_PACKAGE="com.example.app; id")
+        code = (
+            "import sys; "
+            f"sys.path.insert(0, {str(ROOT / 'tools')!r}); "
+            "import frame_budget; "
+            "print(frame_budget.PIDOF.remote, end='')"
+        )
+        completed = subprocess.run(
+            [sys.executable, "-c", code],
+            check=True,
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        self.assertEqual(completed.stdout, "pidof 'com.example.app; id'")
 
 
 if __name__ == "__main__":

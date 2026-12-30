@@ -127,7 +127,12 @@ CAPTURE_SETUP: tuple[AdbCommand, ...] = (
     *(broadcast("ENABLE_STAT", stat) for stat in OVR_STATS),
 )
 
-PIDOF = AdbCommand(f"pidof {PACKAGE}")
+
+def pidof_command(package: str) -> AdbCommand:
+    return AdbCommand(f"pidof {shlex.quote(package)}")
+
+
+PIDOF = pidof_command(PACKAGE)
 LAYER_LIST = AdbCommand("dumpsys SurfaceFlinger --list")
 LATENCY_CLEAR = AdbCommand("dumpsys SurfaceFlinger --latency-clear")
 LATENCY = AdbCommand("dumpsys SurfaceFlinger --latency")
