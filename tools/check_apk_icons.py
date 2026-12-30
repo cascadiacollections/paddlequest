@@ -15,6 +15,7 @@ import zipfile
 from PIL import Image, ImageChops, ImageStat
 
 import make_icons
+from release_channel import ICON_KEYS
 
 # Mean difference per channel, out of 255. Leaves room for lossy compression;
 # a different icon is several times this.
@@ -44,7 +45,12 @@ def main():
                 packed.append((name, premultiplied(image)))
 
     missing = 0
-    for path in sorted(make_icons.OUTPUT.glob("*.png")):
+    for key in ICON_KEYS:
+        path = make_icons.OUTPUT / (key.rsplit("/", 1)[-1] + ".png")
+        if not path.is_file():
+            print(f"::error::missing launcher icon reference: {path}")
+            missing += 1
+            continue
         wanted = premultiplied(Image.open(path))
         same_size = [(n, i) for n, i in packed if i.size == wanted.size]
         scores = [(difference(wanted, i), n) for n, i in same_size]
