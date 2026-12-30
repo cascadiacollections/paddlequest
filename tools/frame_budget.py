@@ -294,7 +294,7 @@ def _normalize_header(header: str) -> str | None:
     # Exact parenthetical units were handled above. Ignore other parenthetical
     # timestamp and GPU-time headers: normalizing their punctuation can make
     # an ambiguous label like 'Timestamp (ms?)' look like a known metric.
-    if stripped != text and canonical in {
+    if ("(" in text or ")" in text) and canonical in {
         "timestamp",
         "timestamp_ms",
         "timestamp_s",
