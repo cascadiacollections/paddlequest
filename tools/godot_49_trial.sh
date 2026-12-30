@@ -374,12 +374,16 @@ run_project() {
   local log="$work/import.log"
   run_logged "$log" engine_env "$home" "$bin" --headless --path "$work" --import
   say "$label import exit $last_ec (134 is the known headless teardown abort)"
-  if ! find "$work/.godot/imported" -type f 2>/dev/null | grep -q .; then
+  local imported_count=0
+  if [ -d "$work/.godot/imported" ]; then
+    imported_count="$(find "$work/.godot/imported" -type f 2>/dev/null | wc -l | tr -d ' ')"
+  fi
+  if [ "$imported_count" -eq 0 ]; then
     note_fail "$label import produced no resources"
     tail -n 40 "$log" | tee -a "$REPORT" >&2 || true
     return
   fi
-  say "$label imported $(find "$work/.godot/imported" -type f | wc -l) resources"
+  say "$label imported $imported_count resources"
   if ! scan_script_errors "$log"; then
     note_fail "$label import log has script errors"
   fi
