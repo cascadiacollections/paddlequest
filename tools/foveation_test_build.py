@@ -97,7 +97,11 @@ def read_int_settings(data: bytes) -> dict[str, int]:
 
 def packed_settings(apk: Path) -> dict[str, int]:
     with zipfile.ZipFile(apk) as archive:
-        names = [n for n in archive.namelist() if n.endswith("project.binary")]
+        names = [
+            name
+            for name in archive.namelist()
+            if name.rsplit("/", 1)[-1] == "project.binary"
+        ]
         if len(names) != 1:
             sys.exit(f"expected one project.binary in {apk}, found {len(names)}")
         return read_int_settings(archive.read(names[0]))

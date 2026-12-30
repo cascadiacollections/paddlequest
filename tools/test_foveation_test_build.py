@@ -5,6 +5,7 @@ import struct
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -69,6 +70,15 @@ class FoveationTestBuildTest(unittest.TestCase):
         self.assertEqual(
             build.read_int_settings(data), {build.LEVEL_KEY: 2, build.VRS_KEY: 2}
         )
+
+    def test_packed_settings_ignores_assets_with_similar_filenames(self) -> None:
+        data = _project_binary({build.LEVEL_KEY: struct.pack("<Ii", 2, 2)})
+        with tempfile.TemporaryDirectory() as tmp:
+            apk = Path(tmp) / "sample.apk"
+            with zipfile.ZipFile(apk, "w") as archive:
+                archive.writestr("assets/project.binary", data)
+                archive.writestr("assets/sample_project.binary", b"sample asset")
+            self.assertEqual(build.packed_settings(apk), {build.LEVEL_KEY: 2})
 
     def test_each_build_is_refused_as_the_other(self) -> None:
         test = {build.LEVEL_KEY: 2, build.VRS_KEY: 2}
