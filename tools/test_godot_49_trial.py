@@ -387,6 +387,55 @@ link_templates "$PWD/{rel_value}/{"/".join((*suffix, "home", "trial"))}"
                     f"export_templates symlink {link_path} -> {os.readlink(link_path)} is broken",
                 )
 
+    def test_prepare_seed_excludes_cache_inside_repo(self) -> None:
+        fn = _extract_function("prepare_seed")
+        for rel_cache in ("rel-cache", ".cache/paddlequest/godot-trial"):
+            with self.subTest(rel_cache=rel_cache):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp) / "repo"
+                    root.mkdir()
+                    (root / "justfile").write_text(
+                        'openxr_vendors := "1.0"\ngut_version := "1.0"\n',
+                        encoding="utf-8",
+                    )
+                    (root / "project.godot").write_text("", encoding="utf-8")
+                    # Sibling file under the same parent directory must still be copied.
+                    (root / ".cache").mkdir()
+                    (root / ".cache" / "keep.txt").write_text("keep", encoding="utf-8")
+
+                    cache = root / rel_cache
+                    seed = cache / "seed"
+                    (cache / "addons" / "godotopenxrvendors").mkdir(parents=True)
+                    (cache / "addons" / "gut").mkdir(parents=True)
+                    (cache / "downloads").mkdir(parents=True)
+                    (cache / "downloads" / "payload.bin").write_bytes(b"payload")
+
+                    harness = f"""\
+set -euo pipefail
+ROOT="{root}"
+CACHE="{cache}"
+SEED="{seed}"
+REPORT="{cache}/report.txt"
+ANDROID_HOME=""
+just_value() {{ sed -n "s/^$1 := \\"\\(.*\\)\\"/\\1/p" "$ROOT/justfile" | head -1; }}
+say() {{ :; }}
+{fn}
+prepare_seed
+"""
+                    result = subprocess.run(
+                        ["bash", "-c", harness],
+                        check=False,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertTrue((seed / "project.godot").is_file())
+                    self.assertTrue((seed / ".cache" / "keep.txt").is_file())
+                    self.assertFalse(
+                        (seed / rel_cache).exists(),
+                        f"prepare_seed copied cache {rel_cache} into {seed}",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
