@@ -484,6 +484,17 @@ class OvrCsvTest(unittest.TestCase):
         self.assertAlmostEqual(report.timestamp_span_s, 0.02)
         self.assertEqual(report.app_gpu_time_ms_avg, 5.0)
 
+    def test_unclosed_parenthetical_timing_headers_do_not_shadow_known_columns(
+        self,
+    ) -> None:
+        report = frame_budget.parse_ovr_csv(
+            "Timestamp (ms?,App GPU Time (ms?,App GPU Time (us?,"
+            "Timestamp (ms),App GPU Time (us)\n"
+            "0,40,40000,0,4000\n5000,60,60000,20,6000\n"
+        )
+        self.assertAlmostEqual(report.timestamp_span_s, 0.02)
+        self.assertEqual(report.app_gpu_time_ms_avg, 5.0)
+
     def test_display_names_map_and_missing_columns_stay_blank(self) -> None:
         text = textwrap.dedent(
             """\
