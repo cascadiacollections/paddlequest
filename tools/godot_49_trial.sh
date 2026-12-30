@@ -38,6 +38,11 @@ if [[ ! "$TRIAL_TAG" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?-((dev|beta|rc)[0-9]+|stable)$
 fi
 TRIAL_REPO="godotengine/godot-builds"
 CACHE="${GODOT_TRIAL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/paddlequest/godot-trial}"
+# Anchor CACHE to an absolute path so export_templates symlinks, GRADLE_USER_HOME,
+# and keystore paths stay valid with a relative GODOT_TRIAL_CACHE or XDG_CACHE_HOME.
+if [[ "$CACHE" != /* ]]; then
+  CACHE="$(python3 -c 'import os, sys; print(os.path.abspath(sys.argv[1]))' "$CACHE")"
+fi
 DOWNLOADS="$CACHE/downloads"
 EXPORT_TEMPLATES="$CACHE/export_templates"
 REPORT="$CACHE/report.txt"

@@ -307,6 +307,93 @@ esac
                         f"templates were not extracted with {var}={val}",
                     )
 
+    def test_anchors_relative_cache_paths(self) -> None:
+        lines = SCRIPT.read_text(encoding="utf-8").splitlines(keepends=True)
+        cache_start = next(
+            idx for idx, line in enumerate(lines) if line.startswith("CACHE=")
+        )
+        cache_end = next(
+            idx
+            for idx in range(cache_start + 1, len(lines))
+            if lines[idx].startswith("SEED=")
+        )
+        cache_setup = "".join(lines[cache_start : cache_end + 1])
+        link_fn = _extract_function("link_templates")
+
+        for env_var, rel_value, suffix in (
+            ("GODOT_TRIAL_CACHE", "rel-cache", ()),
+            ("XDG_CACHE_HOME", "rel-xdg", ("paddlequest", "godot-trial")),
+        ):
+            with self.subTest(env_var=env_var):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    repo = root / "repo"
+                    fake_bin = root / "bin"
+                    (repo / "tools").mkdir(parents=True)
+                    (repo / ".github" / "workflows").mkdir(parents=True)
+                    (repo / ".devcontainer").mkdir(parents=True)
+                    fake_bin.mkdir()
+                    (repo / "tools" / "godot_49_trial.sh").write_text(
+                        SCRIPT.read_text(encoding="utf-8"), encoding="utf-8"
+                    )
+                    (repo / ".github" / "workflows" / "build.yml").write_text(
+                        "env:\n  GODOT_VERSION: 4.8\n", encoding="utf-8"
+                    )
+                    (repo / ".devcontainer" / "Dockerfile").write_text(
+                        "ARG GODOT_VERSION=4.8\n", encoding="utf-8"
+                    )
+                    fake_curl = fake_bin / "curl"
+                    fake_curl.write_text(
+                        "#!/usr/bin/env bash\nexit 1\n", encoding="utf-8"
+                    )
+                    fake_curl.chmod(0o755)
+
+                    expected_cache = repo.resolve().joinpath(rel_value, *suffix)
+                    env = os.environ.copy()
+                    env.pop("GODOT_TRIAL_CACHE", None)
+                    env.pop("XDG_CACHE_HOME", None)
+                    env[env_var] = rel_value
+                    env["JAVA_HOME"] = str(root / "java")
+                    env["PATH"] = f"{fake_bin}:{env.get('PATH', '')}"
+
+                    result = subprocess.run(
+                        ["bash", "tools/godot_49_trial.sh"],
+                        cwd=repo,
+                        env=env,
+                        check=False,
+                        capture_output=True,
+                        text=True,
+                    )
+                    combined = result.stdout + result.stderr
+                    self.assertIn(f"== cache: {expected_cache}", combined)
+
+                    # Verify link_templates does not produce a dangling relative symlink.
+                    tpl_dir = expected_cache / "export_templates" / "4.9.dev1"
+                    tpl_dir.mkdir(parents=True, exist_ok=True)
+                    marker = tpl_dir / "version.txt"
+                    marker.write_text("4.9.dev1\n", encoding="utf-8")
+                    home = expected_cache / "home" / "trial"
+                    harness = f"""\
+set -euo pipefail
+{cache_setup}
+{link_fn}
+link_templates "$PWD/{rel_value}/{'/'.join((*suffix, 'home', 'trial'))}"
+"""
+                    linked = subprocess.run(
+                        ["bash", "-c", harness],
+                        cwd=repo,
+                        env=env,
+                        check=False,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(linked.returncode, 0, linked.stdout + linked.stderr)
+                    link_path = home / ".local" / "share" / "godot" / "export_templates"
+                    self.assertTrue(
+                        (link_path / "4.9.dev1" / "version.txt").is_file(),
+                        f"export_templates symlink {link_path} -> {os.readlink(link_path)} is broken",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
