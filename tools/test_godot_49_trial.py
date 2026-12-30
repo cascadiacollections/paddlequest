@@ -438,6 +438,77 @@ prepare_seed
                         f"prepare_seed copied cache {rel_cache} into {seed}",
                     )
 
+    def test_rejects_cache_equal_to_repo_root(self) -> None:
+        fn = _extract_function("prepare_seed")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            (root / "tools").mkdir(parents=True)
+            (root / ".github" / "workflows").mkdir(parents=True)
+            (root / ".devcontainer").mkdir(parents=True)
+            (root / "justfile").write_text(
+                'openxr_vendors := "1.0"\ngut_version := "1.0"\n',
+                encoding="utf-8",
+            )
+            (root / "project.godot").write_text("", encoding="utf-8")
+            (root / "tools" / "godot_49_trial.sh").write_text(
+                SCRIPT.read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            (root / ".github" / "workflows" / "build.yml").write_text(
+                "env:\n  GODOT_VERSION: 4.8\n", encoding="utf-8"
+            )
+            (root / ".devcontainer" / "Dockerfile").write_text(
+                "ARG GODOT_VERSION=4.8\n", encoding="utf-8"
+            )
+
+            # 1. Top-level script rejects GODOT_TRIAL_CACHE=. before touching repo root.
+            fake_bin = Path(tmp) / "bin"
+            fake_bin.mkdir()
+            fake_curl = fake_bin / "curl"
+            fake_curl.write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8")
+            fake_curl.chmod(0o755)
+            env = os.environ.copy()
+            env["GODOT_TRIAL_CACHE"] = "."
+            env["JAVA_HOME"] = str(Path(tmp) / "java")
+            env["PATH"] = f"{fake_bin}:{env.get('PATH', '')}"
+            cli = subprocess.run(
+                ["bash", "tools/godot_49_trial.sh"],
+                cwd=root,
+                env=env,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(cli.returncode, 0, cli.stdout + cli.stderr)
+            self.assertIn("must not be the repository root", cli.stderr)
+            self.assertFalse((root / "report.txt").exists())
+            self.assertFalse((root / "seed").exists())
+
+            # 2. prepare_seed() itself also refuses CACHE == ROOT without copying seed into seed.
+            seed = root / "seed"
+            (root / "addons" / "godotopenxrvendors").mkdir(parents=True)
+            (root / "addons" / "gut").mkdir(parents=True)
+            harness = f"""\
+set -euo pipefail
+ROOT="{root}"
+CACHE="{root}"
+SEED="{seed}"
+REPORT="{root}/report.txt"
+ANDROID_HOME=""
+just_value() {{ sed -n "s/^$1 := \\"\\(.*\\)\\"/\\1/p" "$ROOT/justfile" | head -1; }}
+say() {{ :; }}
+{fn}
+prepare_seed
+"""
+            res = subprocess.run(
+                ["bash", "-c", harness],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertIn("must not be the repository root", res.stderr)
+            self.assertFalse(seed.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -43,6 +43,11 @@ CACHE="${GODOT_TRIAL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/paddlequest/godot-tr
 if [[ "$CACHE" != /* ]]; then
   CACHE="$(python3 -c 'import os, sys; print(os.path.abspath(sys.argv[1]))' "$CACHE")"
 fi
+# Refuse CACHE == ROOT up front so downloads, work dirs, and seed never land in the repo root.
+if [ "$(python3 -c 'import os, sys; print(int(os.path.realpath(sys.argv[1]) == os.path.realpath(sys.argv[2])))' "$CACHE" "$ROOT")" = "1" ]; then
+  echo "GODOT_TRIAL_CACHE must not be the repository root: $CACHE" >&2
+  exit 1
+fi
 DOWNLOADS="$CACHE/downloads"
 EXPORT_TEMPLATES="$CACHE/export_templates"
 REPORT="$CACHE/report.txt"
@@ -292,10 +297,9 @@ prepare_seed() {
     exit 1
   fi
   say "project copy (vendors $vendors, gut $gut)"
-  rm -rf "$SEED"
-  mkdir -p "$SEED"
   local cache_excludes=()
-  local rel_cache
+  local rel_cache=""
+  local rel_rc=0
   rel_cache="$(python3 -c '
 import os, sys
 root = os.path.realpath(sys.argv[1])
@@ -304,12 +308,22 @@ try:
     rel = os.path.relpath(cache, root)
 except ValueError:
     raise SystemExit(0)
-if rel != "." and rel != ".." and not rel.startswith(".." + os.sep):
+if rel == ".":
+    raise SystemExit(2)
+if rel != ".." and not rel.startswith(".." + os.sep):
     print(rel.replace(os.sep, "/"))
-' "$ROOT" "$CACHE")"
+' "$ROOT" "$CACHE")" || rel_rc=$?
+  if [ "$rel_rc" -eq 2 ]; then
+    echo "GODOT_TRIAL_CACHE must not be the repository root: $CACHE" >&2
+    exit 1
+  elif [ "$rel_rc" -ne 0 ]; then
+    exit "$rel_rc"
+  fi
   if [ -n "$rel_cache" ]; then
     cache_excludes+=(--exclude "./$rel_cache")
   fi
+  rm -rf "$SEED"
+  mkdir -p "$SEED"
   tar -C "$ROOT" \
     --exclude .git \
     --exclude .godot \
