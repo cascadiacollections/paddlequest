@@ -73,3 +73,5 @@ func _relocate(area: Area3D, index: int) -> void:
 		_rng.randf_range(height_range.x, height_range.y),
 		area.position.z
 	)
+	# Or the panel is first drawn part way over from its old place.
+	area.reset_physics_interpolation()

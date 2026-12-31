@@ -90,6 +90,9 @@ func serve(from: Vector3, toward: Vector3) -> void:
 	_pending_impulse = Vector3.ZERO
 	freeze = true
 	global_position = from
+	# A jump, not motion: without this, frames drawn before the next tick show
+	# the ball part way here from wherever the last rally left it.
+	reset_physics_interpolation()
 	freeze = false
 	# Aim ballistically rather than straight down the line at the target. At
 	# this gravity the ball drops the better part of a metre crossing the

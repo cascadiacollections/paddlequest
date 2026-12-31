@@ -115,6 +115,8 @@ func _place() -> void:
 
 	global_position = _camera.global_position + forward * distance
 	look_at(global_position + forward, Vector3.UP)
+	# Or the panel is first drawn part way over from its last place.
+	reset_physics_interpolation()
 
 
 func _process(delta: float) -> void:
