@@ -576,7 +576,10 @@ def format_summary(
         )
         lines.append("ovr.foveation_level=" + _hz_list(ovr.foveation_levels))
         if ovr.headers:
-            lines.append("ovr.headers=" + ",".join(ovr.headers))
+            # CSV headers can span lines; the summary uses one field per line.
+            headers = ",".join(ovr.headers).replace("\\", "\\\\")
+            headers = headers.replace("\r", r"\r").replace("\n", r"\n")
+            lines.append("ovr.headers=" + headers)
     lines.append("ovr.app_cpu_time_ms=unavailable")
     return "\n".join(lines) + "\n"
 
