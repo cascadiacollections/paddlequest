@@ -405,6 +405,17 @@ class OvrCsvTest(unittest.TestCase):
                 self.assertEqual(report.app_gpu_time_ms_worst, 6.0)
                 self.assertNotIn("app_gpu_time_microseconds", report.missing)
 
+    def test_summary_keeps_multiline_csv_headers_on_one_line(self) -> None:
+        report = frame_budget.parse_ovr_csv(
+            '"Time\r\n(ms)","note\\n",average_frame_rate\n0,,72\n'
+        )
+        self.assertEqual(report.headers[0], "Time\r\n(ms)")
+        summary = frame_budget.format_summary(None, report, "unspecified")
+        self.assertIn(
+            r"ovr.headers=Time\r\n(ms),note\\n,average_frame_rate",
+            summary.splitlines(),
+        )
+
     def test_unknown_units_on_gpu_time_and_timestamp_are_not_misread(self) -> None:
         for header in (
             "App GPU Time (s)",
