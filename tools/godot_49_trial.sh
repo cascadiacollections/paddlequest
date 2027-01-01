@@ -294,12 +294,29 @@ prepare_seed() {
   say "project copy (vendors $vendors, gut $gut)"
   rm -rf "$SEED"
   mkdir -p "$SEED"
+  local cache_excludes=()
+  local rel_cache
+  rel_cache="$(python3 -c '
+import os, sys
+root = os.path.realpath(sys.argv[1])
+cache = os.path.realpath(sys.argv[2])
+try:
+    rel = os.path.relpath(cache, root)
+except ValueError:
+    raise SystemExit(0)
+if rel != "." and rel != ".." and not rel.startswith(".." + os.sep):
+    print(rel.replace(os.sep, "/"))
+' "$ROOT" "$CACHE")"
+  if [ -n "$rel_cache" ]; then
+    cache_excludes+=(--exclude "./$rel_cache")
+  fi
   tar -C "$ROOT" \
     --exclude .git \
     --exclude .godot \
     --exclude build \
     --exclude addons/gut \
     --exclude addons/godotopenxrvendors \
+    ${cache_excludes[@]+"${cache_excludes[@]}"} \
     -cf - . | tar -C "$SEED" -xf -
 
   local addon_cache="$CACHE/addons"
