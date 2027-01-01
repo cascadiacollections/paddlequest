@@ -428,7 +428,9 @@ prepare_seed
                         capture_output=True,
                         text=True,
                     )
-                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(
+                        result.returncode, 0, result.stdout + result.stderr
+                    )
                     self.assertTrue((seed / "project.godot").is_file())
                     self.assertTrue((seed / ".cache" / "keep.txt").is_file())
                     self.assertFalse(
